@@ -4,7 +4,7 @@ A two-stage NLP pipeline that transforms IT incident logs, engineer chat transcr
 
 ## Architecture
 
-![Two-stage NLP pipeline](assets/architecture.png)
+<!-- ![Two-stage NLP pipeline](assets/architecture.png) -->
 
 - **Stage 1 — Extraction:** Parse and chronologically sort log events; combine regular expressions and spaCy NER to identify entities; merge service, host and IP information with command history; flag parsing and validation issues.
 - **Stage 2 — Generation:** Convert structured context into text and fine-tune `google/flan-t5-small` on input–target pairs.
