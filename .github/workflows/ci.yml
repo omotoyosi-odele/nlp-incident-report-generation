@@ -1,0 +1,36 @@
+name: CPU checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install lightweight dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Evidence-linked extraction self-tests
+        run: python -m experiments.grounded_incident --self-test
+      - name: Reproduce legacy audit
+        run: python -m experiments.audit_legacy
+      - name: Regenerate scenario-disjoint dataset
+        run: |
+          python -m incident_generation.build_dataset --per-family 60 --seed 42
+          python -m incident_generation.preprocess
+      - name: Verify frozen evaluation and data hashes
+        run: python -m experiments.verify_results
