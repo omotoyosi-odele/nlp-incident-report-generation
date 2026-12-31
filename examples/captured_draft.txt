@@ -1,0 +1,5 @@
+Root cause: idp-22 lost NTP synchronization due to a failed source (ntp17.corp.example), causing system time drift. This led to MFA code rejections because authentication timestamps were invalidated. The server was not detected as unsynchronized during initial checks, indicating a timing misalignment not immediately visible in logs.
+
+Resolution: The NTP source was corrected by switching idp-22 to ntp6.corp.example, which was confirmed to be active. A manual chronyc makestep was applied to adjust the clock, resulting in verified synchronization. Post-correction, MFA code acceptance stabilized and matched idp-21’s performance.
+
+Preventive action: Implement automated NTP source health checks and alerting for time drift exceeding 10 seconds. Enforce redundant NTP sources and require time validation for MFA authentication to prevent service disruption during synchronization failures.

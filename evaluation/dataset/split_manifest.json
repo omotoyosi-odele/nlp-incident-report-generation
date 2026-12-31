@@ -1,0 +1,38 @@
+{
+  "seed": 42,
+  "per_family": 60,
+  "scenario_families": {
+    "train": [
+      "AUTH-02",
+      "AUTH-04",
+      "AUTH-05",
+      "CPU-01",
+      "CPU-02",
+      "CPU-04",
+      "DB-02",
+      "DB-04",
+      "DB-05",
+      "DISK-03",
+      "DISK-04",
+      "DISK-05",
+      "NET-02",
+      "NET-03",
+      "NET-04"
+    ],
+    "val": [
+      "AUTH-03",
+      "CPU-05",
+      "DB-03",
+      "DISK-02",
+      "NET-01"
+    ],
+    "test": [
+      "AUTH-01",
+      "CPU-03",
+      "DB-01",
+      "DISK-01",
+      "NET-05"
+    ]
+  },
+  "catalogue_sha256": "07383a0213249b7ddb7ef3e0377d2924d265b8e3e1abc8d5017efec2207b4fff"
+}

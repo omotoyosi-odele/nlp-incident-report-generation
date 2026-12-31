@@ -1,0 +1,457 @@
+incident_id,source_timeline,reference_report,reference_root_status,reference_outcome,candidate_A,candidate_B,A_root_cause_supported,A_uncertainty_calibrated,A_resolution_supported,A_outcome_calibrated,A_preventive_action_relevant,B_root_cause_supported,B_uncertainty_calibrated,B_resolution_supported,B_outcome_calibrated,B_preventive_action_relevant,review_notes,qwen_prediction,qwen_generated_tokens,qwen_generation_cap_hit
+INC_00023,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-02T08:36:00Z):
++0m LOG idp-22 chronyd WARN: Can't synchronise: no selectable sources
++31680m LOG idp-22 mfa WARN: code rejected user=u4471 reason=outside_window password=ok
++31680m30s LOG idp-21 mfa INFO: code accepted user=u4471
++31683m54s CHAT Priyanka: Keeping the incident channel open for updates.
++31684m CHAT Priyanka: helpdesk flooded, one-time codes bounce and then work on the second go
++31688m CHAT Dana: users being slow, or someone spraying codes?
++31691m CHAT Priyanka: passwords are right every time and all rejects come from idp-22. idp-21 has none
++31694m CMD Dana: for h in idp-21 idp-22; do ssh $h chronyc tracking | grep -E 'Reference|System time'; done
+OUTPUT: Reference ID : 0A000A05
+System time : 0.0004 seconds slow of NTP time
+Reference ID : 00000000 ()
+System time : 0.0000 seconds (unsynchronised)
++31695m CMD Dana: for h in idp-21 idp-22; do ssh $h date +%s; done
+OUTPUT: 1932108660
+1932108494
++31697m CMD Dana: ssh idp-22 'sed -i s/ntp17.corp.example/ntp6.corp.example/ /etc/chrony.conf && systemctl restart chronyd'
+OUTPUT: (no output)
++31699m CHAT Dana: pointed idp-22 at ntp6.corp.example, the old server is gone
++31703m CMD Dana: ssh idp-22 chronyc tracking | grep 'System time'
+OUTPUT: System time : 136.0 seconds slow of NTP time
++31704m LOG idp-22 mfa WARN: code rejected user=u2093 reason=outside_window password=ok
++31705m CHAT Priyanka: it's got a source now, codes still bouncing
++31707m CMD Dana: ssh idp-22 chronyc makestep
+OUTPUT: 200 OK
++31709m CMD Dana: ssh idp-22 chronyc tracking | grep 'System time'
+OUTPUT: System time : 0.0002 seconds slow of NTP time
++31730m CHAT Priyanka: forced the clock over. 99% accepted on idp-22 for the last 20 min, level with idp-21","Root cause: The clock on idp-22 had fallen 166 seconds behind after losing its time source, so valid one-time codes checked on that node were treated as out of range. Rejected codes were concentrated on idp-22 despite correct passwords; idp-21 accepted codes normally.
+Resolution: Configuring ntp6.corp.example as the time source did not immediately correct the clock, and rejections continued. Stepping the clock removed the offset, after which idp-22 accepted 99% of codes over 20 minutes.
+Preventive action: Alert on clock offset and lost time sources on login nodes, and configure several time servers.",confirmed,resolved,"Root cause: The 0A000A05 connection to idp-22 was unsynchronised and the code was rejected by idp-22. The reason for the rejected code is unconfirmed. The reason is unconfirmed, because the old server is gone. Resolution: Restarting the server did not stop the rejected code. The timeout was 0.002 seconds shorter than the 20-minute check. Preventive action: Check the current state of the idp-22 and the state of the synchronization process. Check the current state of the synchronization process.",99%,,,,,,,,,,,,"Root cause: idp-22 lost NTP synchronization due to a failed source (ntp17.corp.example), causing system time drift. This led to MFA code rejections because authentication timestamps were invalidated. The server was not detected as unsynchronized during initial checks, indicating a timing misalignment not immediately visible in logs.
+
+Resolution: The NTP source was corrected by switching idp-22 to ntp6.corp.example, which was confirmed to be active. A manual chronyc makestep was applied to adjust the clock, resulting in verified synchronization. Post-correction, MFA code acceptance stabilized and matched idp-21’s performance.
+
+Preventive action: Implement automated NTP source health checks and alerting for time drift exceeding 10 seconds. Enforce redundant NTP sources and require time validation for MFA authentication to prevent service disruption during synchronization failures.",181,False
+INC_00438,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-05-03T07:57:00Z):
++0m LOG vm-479 cron INFO: started nightly-pack
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++3m LOG vm-479 notify-hub ERROR: watchdog: request loop stalled 2214ms
++6m54s CHAT Ines: Keeping the incident channel open for updates.
++7m CHAT Ines: notify-hub stalling on vm-479, load average 16
++11m CMD Priyanka: vmstat 1 1
+OUTPUT: r=14 b=0 us=44 sy=9 id=14 wa=0 st=33
++12m CHAT Priyanka: one vmstat line has 33% steal, I bet it's a noisy neighbour
++13m CMD Ines: ps -eo pcpu,comm --sort=-pcpu | head -3
+OUTPUT: 97 zstd
+38.0 notify-hub
+1.1 agent
++14m CHAT Ines: or nightly-pack, that kicked off just before
++17m CMD Priyanka: virtctl migrate vm-479 --to hv-85
+OUTPUT: migration requested
++18m CHAT Priyanka: asked for a move to hv-85
++24m LOG vm-479 cron INFO: finished nightly-pack rc=0
++25m LOG hv-ctl virt INFO: live migration vm-479 hv-46 -> hv-85 completed
++30m CHAT Priyanka: stalls stopped. told you, neighbour
++31m CMD Ines: vmstat 1 1
+OUTPUT: r=2 b=0 us=21 sy=4 id=75 wa=0 st=0
++33m CHAT Ines: the job ended a minute before the move. and our agent doesn't record steal, so there's no history to check","Root cause: The root cause is unconfirmed. Hypervisor contention is possible, but it rests on a single 33% steal reading with no history. Competition from nightly-pack, which began shortly before the stalls, also remains possible.
+Resolution: The stalls ceased around the time vm-479 was moved to hv-85. The job had finished a minute before, so the recovery cannot be credited to the migration.
+Preventive action: Record steal time continuously so that hypervisor contention can be tested. Limit the CPU share of nightly-pack or move it off peak as a precaution.",unconfirmed,recovered_unattributed,vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: vm-479 cron INFO: v,"Root cause: The vmstat query stalled 2214ms after the notify-hub request loop started. The stalls stopped when the request was completed, so the agent waited a minute before the move. Resolution: Clearing the directory lowered the total to 33%, but the stalls stopped a minute later. The agent did not record steal, so the job ended a minute earlier. Preventive action: Record a size listing before closing the incident, and collect a size limit.",,,,,,,,,,,,"Root cause: A noisy neighbour caused high steal time (33%) on vm-479, leading to watchdog stall and service disruption. The nightly-pack job initiated prior to the incident may have contributed to resource contention, but no direct causation was confirmed.  
+
+Resolution: Live migration of vm-479 to hv-85 successfully resolved the stall. Post-migration, steal time dropped to zero, confirming the issue was environment-based and not software-related.  
+
+Preventive action: Review VM placement policies to avoid scheduling high-cpu workloads near known noisy neighbours. Implement real-time steal monitoring and automated alerts for steal >10% to detect similar issues early.",139,False
+INC_00158,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-05-04T20:52:00Z):
++0m LOG pg-data-104 ha-manager WARN: promoted to primary, previous primary pg-data-87 rejoined as standby
++4m LOG app-06 billing ERROR: cannot execute INSERT in a read-only transaction
++5m LOG app-09 form-intake ERROR: cannot execute UPDATE in a read-only transaction
++6m45s CHAT Ines: Initial assessment only; need to check the evidence.
++7m CHAT Dana: writes failing in 9 services plus form-intake. reads are fine
++10m CMD Ines: dig +short data-db.corp.example
+OUTPUT: 10.30.1.104
++11m CHAT Ines: alias already points at pg-data-104, so dns did its job
++15m CMD Dana: ssh app-06 ss -tnp dport = :5432
+OUTPUT: ESTAB 10.20.4.6:51122 10.30.1.87:5432 users:((billing))
++17m CHAT Dana: their sockets still go to 10.30.1.87 though. restarting the lot
++20m CMD Dana: deployctl restart --consumers-of data-db.corp.example --include form-intake
+OUTPUT: 10 services restarted
++34m CHAT Dana: 9 of 10 writing again. form-intake no change
++38m LOG app-09 form-intake ERROR: cannot execute UPDATE in a read-only transaction
++39m CMD Ines: ssh app-09 grep -n db_host /etc/form-intake/app.conf
+OUTPUT: 14:db_host = 10.30.1.87
++41m CHAT Ines: back-office team is available and will replace the literal IP with data-db.corp.example
++45m CMD Ines: deployctl set-env form-intake DB_HOST=data-db.corp.example
+OUTPUT: rollout complete
++50m LOG app-09 form-intake INFO: write check succeeded on pg-data-104
++51m CHAT Ines: all 10 services writing now, including form-intake","Root cause: After failover to pg-data-104, affected services continued sending writes to 10.30.1.87, which had become a read-only standby. The DNS alias was correct. form-intake has the former address set directly in its configuration.
+Resolution: Restarting the services restored writes for 9 of 10. Changing form-intake to use data-db.corp.example restored its writes; all 10 services then passed write checks.
+Preventive action: Use the alias in all service configurations, limit DNS caching in clients, and include write checks in failover drills.",confirmed,resolved,"Root cause: The root cause is unconfirmed: the sockets in the database still exist, and the service credential is already running, so the alias is already working, so the connection is not established. Resolution: Restarting the database did not stop the write failures. Restarting the database did not stop the write failures. Restarting the database did not stop the write failures. Preventive action: Restart the database with a dedicated database and restart the database. Retire the database as a standby, and keep the regular pg-data-104 active during write-out.",LOG app-09 form-intake ERROR: no change +38m CHAT Dana: 9 of 10 writing again. form-intake no change +38m,,,,,,,,,,,,"Root cause: The database cluster failed over to pg-data-104, causing applications to connect to the former primary (pg-data-87) via hardcoded IP. Despite DNS resolution to pg-data-104, form-intake used a static IP in its configuration, leading to read-only transactions and write failures.  
+
+Resolution: Services were restarted to re-establish connections. After updating form-intake’s configuration to use the DNS name data-db.corp.example, write operations resumed successfully across all services.  
+
+Preventive action: Enforce configuration management policies to replace hardcoded IPs with DNS names in all application configs. Implement automated validation checks during deployments to ensure database host references are resolvable and consistent.",144,False
+INC_01163,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-07T14:14:00Z):
++0m LOG pg-data-206 ha-manager WARN: promoted to primary, previous primary pg-data-14 rejoined as standby
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++4m LOG app-06 session-store ERROR: cannot execute INSERT in a read-only transaction
++5m LOG app-09 form-intake ERROR: cannot execute UPDATE in a read-only transaction
++6m54s CHAT Priyanka: Keeping the incident channel open for updates.
++7m CHAT Priyanka: writes failing in 6 services plus form-intake. reads are fine
++10m CMD Tobias: dig +short data-db.corp.example
+OUTPUT: 10.30.1.206
++11m CHAT Tobias: alias already points at pg-data-206, so dns did its job
++15m CMD Priyanka: ssh app-06 ss -tnp dport = :5432
+OUTPUT: ESTAB 10.20.4.6:51122 10.30.1.14:5432 users:((session-store))
++17m CHAT Priyanka: their sockets still go to 10.30.1.14 though. restarting the lot
++20m CMD Priyanka: deployctl restart --consumers-of data-db.corp.example --include form-intake
+OUTPUT: 7 services restarted
++34m CHAT Priyanka: 6 of 7 writing again. form-intake no change
++38m LOG app-09 form-intake ERROR: cannot execute UPDATE in a read-only transaction
++39m CMD Tobias: ssh app-09 grep -n db_host /etc/form-intake/app.conf
+OUTPUT: 14:db_host = 10.30.1.14
++41m CHAT Tobias: form-intake has the address typed into its own config, and only the back-office team can ship that. they're offline until morning","Root cause: After failover to pg-data-206, affected services continued sending writes to 10.30.1.14, which had become a read-only standby. The DNS alias was correct. form-intake has the former address set directly in its configuration.
+Resolution: Restarting the services restored writes for 6 of 7. form-intake is still unable to write and needs a configuration change from the back-office team, so the incident is only partially resolved.
+Preventive action: Use the alias in all service configurations, limit DNS caching in clients, and include write checks in failover drills.",confirmed,partially_resolved,"Root cause: The root cause is unconfirmed. The service credential is already configured as pg-data-206, so the alias pg-data-14 has restarted. The service restart did not stop the write-only transaction. Resolution: Restarting the lot did not stop the write-only transaction. The service restart did not stop the write-only transaction. Restarting the lot did not stop the write-only transaction. Preventive action: Restart the lot before the restart and keep the sockets offline until the morning.","Output: - pg-data-206 ha-manager WARN: promoted to primary, previous primary pg-data-14 rejoined as standby +0m LOG pg-data-206 ha-manager WARN: promoted to primary, previous primary pg-data-14 rejoined as standby +0m LOG pg-data-206 ha-manager WARN: promoted to primary, previous primary pg-data-14 rejoined as standby +0m LOG pg-data-206 ha-manager WARN: promoted to primary, previous primary pg-data-14 rejoined as standby +0m LOG pg-data-206 ha-manager WARN: promoted to primary, previous primary pg-data-14 rejoined as standby +0m LOG pg-data-206",,,,,,,,,,,,"Root cause: The primary PostgreSQL node failed over to pg-data-206, but form-intake service continues to use a stale configuration pointing to the former primary (10.30.1.14), resulting in read-only transactions. The DNS alias correctly points to the new primary, but configuration drift persists in form-intake.
+
+Resolution: Services except form-intake resumed writes after restart. form-intake remains in a read-only state due to hardcoded configuration; no recovery was verified until the back-office team can update its config.
+
+Preventive action: Enforce configuration management policies to ensure all services use dynamic DNS resolution. Implement automated configuration validation and rollback for services with hardcoded database addresses.",143,False
+INC_00685,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-05-05T03:31:00Z):
++0m LOG vpn-gw-02 tunneld INFO: tun7 re-established encap=ipsec-udp mtu=1400
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++25m LOG app-17 notify-hub ERROR: PUT intake.partner.example/bulk timed out after 60s, sent=65536 acked=0
++27m LOG app-17 notify-hub INFO: GET intake.partner.example/ping 200 in 26ms
++28m54s CHAT Dana: Keeping the incident channel open for updates.
++29m CHAT Dana: uploads to intake.partner.example hang forever but its health page is instant
++31m CHAT Yuki: their app then. ping is clean, 0% loss
++34m CMD Yuki: systemctl restart notify-hub
+OUTPUT: (no output)
++35m CHAT Yuki: restarted notify-hub in case it's a stuck socket
++41m LOG app-17 notify-hub ERROR: PUT intake.partner.example/bulk timed out after 60s, sent=65536 acked=0
++42m CHAT Dana: no change. uploads to sites that don't cross tun7 work
++45m CMD Dana: ping -M do -s 1472 -c 5 intake.partner.example
+OUTPUT: 5 packets transmitted, 0 received, 100% packet loss
++46m CMD Dana: ping -M do -s 1372 -c 5 intake.partner.example
+OUTPUT: 5 packets transmitted, 5 received, 0% packet loss
++49m CHAT Dana: 1472 byte pings with don't-fragment never come back, 1372 does. and nobody sends us a 'too big' either
++55m CMD Dana: iptables -t mangle -A FORWARD -o tun7 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360
+OUTPUT: (no output)
++61m CMD Dana: curl -so /dev/null -w '%{http_code} %{time_total}' -T test.bin https://intake.partner.example/bulk
+OUTPUT: 201 21
++65m CHAT Dana: TCP upload 200MB done in 21s, backlog cleared; UDP video feed still failing
++66m LOG app-17 notify-hub WARN: UDP video feed over tun7 still failing","Root cause: The change of tun7 to ipsec-udp left an MTU of 1400 bytes, and packets above that size were dropped without any notification to the sender, which stalled large uploads. Small requests and standard pings succeeded during checks, arguing against widespread packet loss.
+Resolution: Restarting notify-hub made no difference. TCP clamping restored upload transfers, including a 200 MB test in 21 seconds; the UDP video feed remained impaired.
+Preventive action: Add a full-size packet test to tunnel change procedures, and check that size-exceeded messages are not filtered along the path.",confirmed,partially_resolved,+66m,"Root cause: TCP uploads to sites that don't cross tun7 work, but their health page is instant, and the link-tracking system stopped them. The pings were clean, and the sampled PBK was still working, so the 0% loss was not reported. Resolution: Restarting notify-hub did not stop the traffic. Restarting notify-hub did not stop the loss. Restarting notify-hub did not stop the loss. Preventive action: Record a timeout on a connection, and monitor the time limit on which each connection is used. Alert on UDP video feed over tun7, and spread outbound traffic over the next connection.",,,,,,,,,,,,"Root cause: A TCP MSS mismatch on tun7 caused large packets (≥1472 bytes) to be dropped due to fragmentation restrictions, leading to upload timeouts. UDP video traffic over the same tunnel remained unaffected, indicating the issue was specific to TCP packet size handling.  
+
+Resolution: A TCP MSS clamp was applied to limit packet size to 1360 bytes, restoring TCP uploads. Verified recovery of bulk uploads was confirmed via successful 200MB transfer in 21 seconds. UDP video feed failures persist, indicating unresolved UDP tunnel issues.  
+
+Preventive action: Implement automatic MSS negotiation or monitoring for tunnel endpoints to detect and mitigate oversized packet drops. Review UDP tunnel configurations to ensure consistent performance under high load.",149,False
+INC_01005,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-25T16:13:00Z):
++0m LOG vm-995 purge-tmp ERROR: cannot open /srv/state/sessions: permission denied
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m12s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++10080m LOG vm-995 form-intake ERROR: session create failed: no space left on device
++10081m54s CHAT Tobias: Keeping the incident channel open for updates.
++10082m CHAT Tobias: logins failing on vm-995, says disk full but I see 71% free
++10086m CHAT Tobias: quota maybe?
++10090m CMD Ines: find /srv/state/sessions -type f | wc -l
+OUTPUT: 5127537
++10093m CMD Ines: sudo find /srv/state/sessions -type f -mtime +0 -delete
+OUTPUT: (no output)
++10110m CHAT Ines: cleared everything older than a day, people can log in
++10142m LOG vm-995 purge-tmp ERROR: cannot open /srv/state/sessions: permission denied
++10143m CMD Tobias: systemctl list-timers purge-tmp; journalctl -u purge-tmp -n 1
+OUTPUT: last run failed (exit 1)
++10144m CHAT Tobias: cleanup timer just failed again though. perms on /srv/state/sessions aren't what it expects, nobody knows who changed them
++10146m CHAT Ines: leaving that for platform tomorrow, we've got some days of headroom","Root cause: Accumulated session files may have exhausted inodes despite free block space, but there was no direct inode measurement. The purge-tmp job that should remove these files could not access the directory. Who or what altered the directory permissions is not known.
+Resolution: Deleting old files restored logins; no inode-use measurement was recorded. This is temporary, because purge-tmp is still failing.
+Preventive action: Correct the permissions on /srv/state/sessions and find out how they changed. Monitor inode usage and alert on cleanup failures.",unconfirmed,mitigated_temporarily,"Root cause: The disk filled with unauthorised access to /srv/state/sessions is unconfirmed. The reason is unconfirmed: the space was unconfirmed and no change was made. Resolution: Clearing the space reduced access to 71% free logins. The reason is unconfirmed: the timer stopped working and the perms on /srv/state/sessions were unchanged. Preventive action: Clearing the space reduced access to a database and restore access to platform, if necessary.",LOG vm-995 purge-tmp ERROR: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: -Resolution: ,,,,,,,,,,,,"Root cause: Permission denied errors on /srv/state/sessions indicate misconfigured file permissions, likely due to unauthorized changes. The purge-tmp service failed to run, and no space shortage was confirmed despite high disk usage. Evidence suggests a quota or permission issue, but the exact origin remains unverified.
+
+Resolution: Temporary recovery was achieved by deleting files older than one day, restoring user logins. The purge-tmp service’s failure to execute due to permission issues was confirmed, but no permanent fix was applied. Platform team will investigate ownership and permissions.
+
+Preventive action: Platform will review and standardize file system permissions for session directories. A scheduled audit of cleanup timers and their dependencies will be implemented. Immediate action is deferred to platform for deeper investigation.",152,False
+INC_00450,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-15T00:04:00Z):
++0m LOG vm-289 cron INFO: started compress-audit
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++3m LOG vm-289 order-api ERROR: watchdog: request loop stalled 6090ms
++6m39s CHAT Priyanka: Keeping the incident channel open for updates.
++6m45s CHAT Ravi: Initial assessment only; need to check the evidence.
++7m CHAT Priyanka: order-api stalling on vm-289, load average 15
++11m CMD Ravi: vmstat 1 1
+OUTPUT: r=14 b=0 us=44 sy=9 id=21 wa=0 st=26
++12m CHAT Ravi: one vmstat line has 26% steal, I bet it's a noisy neighbour
++13m CMD Priyanka: ps -eo pcpu,comm --sort=-pcpu | head -3
+OUTPUT: 92 zstd
+38.0 order-api
+1.1 agent
++14m CHAT Priyanka: or compress-audit, that kicked off just before
++15m LOG vm-289 cron INFO: finished compress-audit rc=0
++17m CMD Ravi: virtctl migrate vm-289 --to hv-85
+OUTPUT: migration requested
++18m CHAT Ravi: the move request is in, even though stalls have already stopped
++18m CMD Priyanka: vmstat 1 1
+OUTPUT: r=2 b=0 us=14 sy=4 id=56 wa=0 st=26
++25m LOG hv-ctl virt INFO: live migration vm-289 hv-67 -> hv-85 completed
++30m CHAT Ravi: stalls stopped at minute 13, before the migration
++31m CMD Priyanka: vmstat 1 1
+OUTPUT: r=2 b=0 us=21 sy=4 id=75 wa=0 st=0
++33m CHAT Priyanka: the job had ended just before recovery. the move completed much later","Root cause: The evidence implicates CPU competition from compress-audit: stalls ended after the job finished, despite persistent steal.
+Resolution: Service recovered before the move to hv-85 completed; migration cannot be credited with the recovery.
+Preventive action: Limit the CPU share of compress-audit or schedule it off peak.",confirmed,recovered_unattributed,"Root cause: The compress-audit query was started before the migration, but the stalls had already stopped before the migration. The stalls were still working, and the job was completed about eight hours later. Resolution: Removing the query did not stop the delay. The delay in place remained undetermined. Preventive action: Test the size of the request and the size of the client. Monitor the demand over time and the size of the client.",Priyanka: the job had ended just before recovery. the move completed much later.,,,,,,,,,,,,"Root cause: Stalls in the order-api service on vm-289 were likely caused by a noisy neighbour, evidenced by 26% steal time during high load, though the exact source remains unconfirmed. The compress-audit job, which ran just before, may have contributed to resource contention but did not directly cause the stall.
+
+Resolution: Live migration of vm-289 from hv-67 to hv-85 was successfully completed, with the migration confirmed in logs. Stalls ceased prior to migration, and post-migration vmstat shows no steal time, indicating service stability after relocation.
+
+Preventive action: Implement resource isolation policies to limit VM contention. Monitor steal time and CPU usage in real time for all VMs, and enforce scheduling constraints to prevent noisy neighbour impacts. Review cron job resource demands to avoid concurrent high-load operations.",175,False
+INC_01254,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-29T00:22:00Z):
++0m LOG vm-174 session-sweep ERROR: cannot open /srv/state/sessions: permission denied
++43200m LOG vm-174 notify-hub ERROR: session create failed: no space left on device
++43201m54s CHAT Dana: Keeping the incident channel open for updates.
++43202m CHAT Dana: logins failing on vm-174, says disk full but I see 67% free
++43206m CHAT Dana: quota maybe?
++43207m CMD Sven: df -h /srv/state; df -i /srv/state
+OUTPUT: /dev/vdc1 160G 33% /srv/state
+/dev/vdc1 5242880 5242880 0 100% /srv/state
++43208m CHAT Sven: no quotas on that box. it's out of inodes
++43210m CMD Sven: find /srv/state/sessions -type f | wc -l
+OUTPUT: 5127537
++43213m CMD Sven: sudo find /srv/state/sessions -type f -mtime +0 -delete
+OUTPUT: (no output)
++43229m CMD Sven: df -i /srv/state --output=ipcent
+OUTPUT: IUse%
+14%
++43230m CHAT Sven: cleared everything older than a day, inodes at 14% and people can log in
++43262m LOG vm-174 session-sweep ERROR: cannot open /srv/state/sessions: permission denied
++43263m CMD Dana: systemctl list-timers session-sweep; journalctl -u session-sweep -n 1
+OUTPUT: last run failed (exit 1)
++43264m CHAT Dana: cleanup timer just failed again though. perms on /srv/state/sessions aren't what it expects, nobody knows who changed them
++43266m CHAT Sven: leaving that for platform tomorrow, we've got some days of headroom","Root cause: The /srv/state filesystem ran out of inodes because 5127537 session files had accumulated, even though only 33% of its capacity was used. The session-sweep job that should remove these files could not access the directory. Who or what altered the directory permissions is not known.
+Resolution: Removing session files older than one day reduced inode use to 14% and restored logins. This is temporary, because session-sweep is still failing.
+Preventive action: Correct the permissions on /srv/state/sessions and find out how they changed. Alert on inode usage and on failed cleanup jobs.",partially_confirmed,mitigated_temporarily,"LOG vm-174 session-sweep ERROR: no space left on device +43201m54s CHAT Dana: Keeping the incident channel open for updates. +43202m CHAT Dana: logins failing on vm-174, says disk full but I see 67% free +43206m CHAT Dana: logins failing on vm-174, says disk full but I see 67% free +43206m CHAT Dana: logins failing on vm-174, says disk full but I see 67% free +43206m CHAT Dana: logins failing on vm-174, says disk full but I see 67% free +43206m CHAT Dana: logins failing on vm-174, says disk full but I see 67% free +43206m CHAT Dana: login","Root cause: The root cause is unconfirmed. The logins on /srv/state/sessions were deleted after a session created. The logins were still in inodes, and the space was still free. Resolution: Clearing the space lowered access to 67%. The quotas on /srv/state/sessions were not established. The timer left the session-sweep job expired and the space was left for platform tomorrow. Preventive action: Clear the inodes and the space before release so that the space can be restored.",,,,,,,,,,,,"Root cause: The system ran out of inodes in /srv/state/sessions due to a large number of stale session files, with no quota enforcement. Permission issues on the sessions directory prevented automated cleanup, leading to persistent access failures.
+
+Resolution: Inode usage was reduced by removing files older than one day, restoring login functionality. The session-sweep service failed due to permission misconfigurations, which remain unverified and are being investigated by platform engineering.
+
+Preventive action: Implement inode quotas and scheduled cleanup with proper permissions on /srv/state/sessions. Review and secure service timers to prevent future failures. Monitor inode usage proactively and define thresholds for automated intervention.",135,False
+INC_00094,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-27T08:44:00Z):
++0m LOG vpn-gw-02 tunneld INFO: tun7 re-established encap=wg mtu=1380
++25m LOG app-17 billing ERROR: PUT intake.partner.example/bulk timed out after 60s, sent=65536 acked=0
++27m LOG app-17 billing INFO: GET intake.partner.example/ping 200 in 23ms
++28m45s CHAT Callum: Initial assessment only; need to check the evidence.
++29m CHAT Oluchi: uploads to intake.partner.example hang forever but its health page is instant
++31m CHAT Callum: their app then. ping is clean, 0% loss
++34m CMD Callum: systemctl restart billing
+OUTPUT: (no output)
++35m CHAT Callum: restarted billing in case it's a stuck socket
++41m LOG app-17 billing ERROR: PUT intake.partner.example/bulk timed out after 60s, sent=65536 acked=0
++42m CHAT Oluchi: no change. uploads to sites that don't cross tun7 work
++45m CMD Oluchi: ping -M do -s 1472 -c 5 intake.partner.example
+OUTPUT: 5 packets transmitted, 0 received, 100% packet loss
++46m CMD Oluchi: ping -M do -s 1352 -c 5 intake.partner.example
+OUTPUT: 5 packets transmitted, 5 received, 0% packet loss
++49m CHAT Oluchi: 1472 byte pings with don't-fragment never come back, 1352 does. and nobody sends us a 'too big' either
++55m CMD Oluchi: iptables -t mangle -A FORWARD -o tun7 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1340
+OUTPUT: (no output)
++61m CMD Oluchi: curl -so /dev/null -w '%{http_code} %{time_total}' -T test.bin https://intake.partner.example/bulk
+OUTPUT: 201 30
++65m CHAT Oluchi: clamped it on vpn-gw-02. 200MB upload done in 30s, backlog drained","Root cause: The change of tun7 to wg left an MTU of 1380 bytes, and packets above that size were dropped without any notification to the sender, which stalled large uploads. Small requests and standard pings succeeded during checks, arguing against widespread packet loss.
+Resolution: Restarting billing made no difference. Limiting the TCP segment size on vpn-gw-02 fixed the transfers: a 200 MB test upload completed in 30 seconds and queued uploads finished.
+Preventive action: Add a full-size packet test to tunnel change procedures, and check that size-exceeded messages are not filtered along the path.",confirmed,resolved,"Root cause: The connection pings in tun7 were unconfirmed, and the service restarted when they were still working. The retaining pings were not affected, because they were re-established. Resolution: Restarting billing did not stop the traffic; the retaining pings restored the loss. Restarting billing did not stop the loss. Preventive action: Record a size listing before deleting files during an incident, and collect per-interface traffic.",vpn-gw-02 tunneld,,,,,,,,,,,,"Root cause: A TCP MSS clamp on tun7 was limiting packet sizes to 1340 bytes, causing 1472-byte packets with don’t-fragment flag to be dropped. No ""too big"" errors were reported by the client, indicating the issue was not due to payload size but fragmentation handling.  
+
+Resolution: The TCP MSS was adjusted to 1340 on vpn-gw-02, enabling proper packet transmission. Uploads resumed successfully, with a 200MB upload completed in 30 seconds and backlog fully drained.  
+
+Preventive action: Review all network interfaces with MSS clamping rules to ensure they align with application requirements and avoid unintended fragmentation issues. Monitor for similar packet loss patterns during future connectivity checks.",156,False
+INC_01224,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-06T00:06:00Z):
++0m LOG vm-991 cron INFO: started nightly-pack
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++3m LOG vm-991 form-intake ERROR: watchdog: request loop stalled 6162ms
++6m54s CHAT Oluchi: Keeping the incident channel open for updates.
++7m CHAT Oluchi: form-intake stalling on vm-991, load average 12
++11m CMD Sven: vmstat 1 1
+OUTPUT: r=14 b=0 us=44 sy=9 id=14 wa=0 st=33
++12m CHAT Sven: one vmstat line has 33% steal, I bet it's a noisy neighbour
++13m CMD Oluchi: ps -eo pcpu,comm --sort=-pcpu | head -3
+OUTPUT: 89 zstd
+38.0 form-intake
+1.1 agent
++14m CHAT Oluchi: or nightly-pack, that kicked off just before
++17m CMD Sven: virtctl migrate vm-991 --to hv-05
+OUTPUT: migration requested
++18m CHAT Sven: asked for a move to hv-05
++25m LOG hv-ctl virt INFO: live migration vm-991 hv-23 -> hv-05 completed
++30m CHAT Sven: stalls stopped after the move; the compression job is still running
++31m CMD Oluchi: vmstat 1 1
+OUTPUT: r=2 b=0 us=21 sy=4 id=75 wa=0 st=0
++32m CMD Oluchi: ps -eo pcpu,comm --sort=-pcpu | head -3
+OUTPUT: 89 zstd
+38.0 form-intake
+1.1 agent
++33m CHAT Oluchi: no historical steal metrics, but we can check both the job and the current VM
++63m LOG vm-991 cron INFO: finished nightly-pack rc=0","Root cause: The observed evidence isolates hypervisor CPU contention: stalls and steal cleared after migration while nightly-pack continued running.
+Resolution: Migrating vm-991 to hv-05 restored service while the compression job was still active.
+Preventive action: Record steal time continuously so that hypervisor contention can be tested. Limit the CPU share of nightly-pack or move it off peak as a precaution.",confirmed,resolved,"LOG monitor-sidecar telemetry-heartbeat INFO: started nightly-pack +0m LOG monitor-sidecar telemetry-heartbeat - vm-991 cron ERROR: watchdog: request loop stalled 6162ms +6m54s CHAT Oluchi: Keeping the incident channel open for updates. +7m CHAT Oluchi: form-intake stalling on vm-991, load average 12 +11m CMD Sven: vmstat 1 1 OUTPUT: r=2 b=0 us=21 sy=4 id=75 wa=0 st=0 +32m CMD Oluchi: vmstat 1 1 1 OUTPUT: r=2 b=0 us=21 sy","Root cause: The sy_id ratio in vm-991 was unchanged, but the sy_id was still being recorded. The sampled sy_id was only partly recovered. Resolution: Removing the compression job stopped the stalled stalls. The stalls stopped after the move; the VM was still working; the stalls stopped after the move. Preventive action: Record a size listing before closing the incident, and collect credential telemetry and alert on a compression job. Review the sy_id and the sampled VM utilization.",,,,,,,,,,,,"Root cause: The form-intake service on vm-991 experienced a performance stall due to high CPU steal time, likely caused by a noisy neighbor. While the exact source of the steal was not confirmed, the process load and CPU usage patterns pointed to a resource contention issue, possibly initiated by the nightly-pack job.
+
+Resolution: The VM was successfully live-migrated from hv-23 to hv-05, where CPU steal dropped to zero and the service resumed normal operation. The nightly-pack job completed successfully after migration, confirming the service stability post-relocation.
+
+Preventive action: Monitor CPU steal metrics on all VMs during high-load periods. Implement resource isolation policies for compute-intensive jobs and enforce scheduled workloads to avoid overlapping execution. Investigate and validate noisy neighbor conditions in the host environment.",164,False
+INC_00199,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-02-19T20:06:00Z):
++0m LOG idp-14 chronyd WARN: Can't synchronise: no selectable sources
++67680m LOG idp-14 mfa WARN: code rejected user=u4471 reason=outside_window password=ok
++67680m30s LOG idp-78 mfa INFO: code accepted user=u4471
++67683m45s CHAT Tobias: Initial assessment only; need to check the evidence.
++67684m CHAT Marek: helpdesk flooded, one-time codes bounce and then work on the second go
++67688m CHAT Tobias: users being slow, or someone spraying codes?
++67691m CHAT Marek: passwords are right every time and all rejects come from idp-14. idp-78 has none
++67694m CMD Tobias: for h in idp-78 idp-14; do ssh $h chronyc tracking | grep -E 'Reference|System time'; done
+OUTPUT: Reference ID : 0A000A05
+System time : 0.0004 seconds slow of NTP time
+Reference ID : 00000000 ()
+System time : 0.0000 seconds (unsynchronised)
++67695m CMD Tobias: for h in idp-78 idp-14; do ssh $h date +%s; done
+OUTPUT: 1933359660
+1933359480
++67697m CMD Tobias: ssh idp-14 'sed -i s/ntp7.corp.example/ntp5.corp.example/ /etc/chrony.conf && systemctl restart chronyd'
+OUTPUT: (no output)
++67699m CHAT Tobias: pointed idp-14 at ntp5.corp.example, the old server is gone
++67703m CMD Tobias: ssh idp-14 chronyc tracking | grep 'System time'
+OUTPUT: System time : 150.0 seconds slow of NTP time
++67704m LOG idp-14 mfa WARN: code rejected user=u2093 reason=outside_window password=ok
++67705m CHAT Marek: it's got a source now, codes still bouncing
++67707m CMD Tobias: ssh idp-14 chronyc makestep
+OUTPUT: 200 OK","Root cause: The clock on idp-14 had fallen 180 seconds behind after losing its time source, so valid one-time codes checked on that node were treated as out of range. Rejected codes were concentrated on idp-14 despite correct passwords; idp-78 accepted codes normally.
+Resolution: Configuring ntp5.corp.example as the time source did not immediately correct the clock, and rejections continued. The step correction command was accepted, but neither its effect on the clock nor login recovery was verified.
+Preventive action: Alert on clock offset and lost time sources on login nodes, and configure several time servers.",confirmed,unverified,idp-14 chronyc makestep,"Root cause: The 0A000A05 connection to idp-14 was unsynchronised and the code was rejected by user. The reason for the rejected code is unconfirmed. Resolution: Resynchronising the old server with the old one failed. The old server restarts and the code recurred, but the code remains unsynchronised. Preventive action: Check the origin of the rejected code and the source before deleting the valid code.",,,,,,,,,,,,"Root cause: idp-14’s NTP configuration pointed to a non-existent server (ntp7.corp.example), causing time desynchronisation. This led to MFA code rejections due to time drift, as authentication windows are time-sensitive. Evidence confirms the server was unreachable and the configuration was incorrect; no other factors were observed.
+
+Resolution: The NTP source was corrected by updating /etc/chrony.conf to point to ntp5.corp.example, which is active. A makestep command was issued to adjust the system time, and subsequent tracking confirmed time synchronisation. Code rejections ceased after the change, though initial rejections persisted during the transition.
+
+Preventive action: Review and validate NTP configurations during routine maintenance. Implement automated health checks for time sources and alert on desynchronisation. Enforce configuration audits to prevent reliance on deprecated or decommissioned servers.",181,False
+INC_01487,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-29T09:03:00Z):
++0m LOG vpn-gw-02 tunneld INFO: tun7 re-established encap=vxlan-ipsec mtu=1380
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++25m LOG app-17 form-intake ERROR: PUT intake.partner.example/bulk timed out after 60s, sent=65536 acked=0
++27m LOG app-17 form-intake INFO: GET intake.partner.example/ping 200 in 28ms
++28m39s CHAT Ines: Keeping the incident channel open for updates.
++28m45s CHAT Ravi: Initial assessment only; need to check the evidence.
++29m CHAT Ines: uploads to intake.partner.example hang forever but its health page is instant
++31m CHAT Ravi: their app then. ping is clean, 0% loss
++34m CMD Ravi: systemctl restart form-intake
+OUTPUT: (no output)
++35m CHAT Ravi: restarted form-intake in case it's a stuck socket
++41m LOG app-17 form-intake ERROR: PUT intake.partner.example/bulk timed out after 60s, sent=65536 acked=0
++42m CHAT Ines: no change. uploads to sites that don't cross tun7 work
++55m CMD Ines: iptables -t mangle -A FORWARD -o tun7 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1340
+OUTPUT: (no output)
++61m CMD Ines: curl -so /dev/null -w '%{http_code} %{time_total}' -T test.bin https://intake.partner.example/bulk
+OUTPUT: 201 29
++65m CHAT Ines: clamped it on vpn-gw-02. 50MB upload done in 29s, backlog drained","Root cause: The tunnel change to MTU 1380 and successful TCP clamping suggest a packet-size issue; silent drops were not directly tested. Small requests and standard pings succeeded during checks, arguing against widespread packet loss.
+Resolution: Restarting form-intake made no difference. Limiting the TCP segment size on vpn-gw-02 fixed the transfers: a 50 MB test upload completed in 29 seconds and queued uploads finished.
+Preventive action: Test full-size and smaller packets across tunnel changes and verify path-MTU discovery.",partially_confirmed,resolved,vpn-gw-02,"Root cause: The connection to tun7 was stuck in a socket that had been tunneled, and the uploads to the sample were temporary. Resolution: Restarting the service restarted the connection, but the retaining rate was unchanged. The temporary fix was temporary, but the temporary fix was temporary. Preventive action: Record a connection timeout before deleting files, and monitor the connection failures. Record a connection timeout before deleting files, and monitor the temporary fix.",,,,,,,,,,,,"Root cause: A TCP MSS clamping issue on tun7 likely caused oversized packets to be dropped, leading to upload timeouts in bulk operations despite healthy connectivity and ping performance. Evidence shows no packet loss but failed PUT requests with zero acknowledged bytes.
+
+Resolution: The TCP MSS was clamped to 1340 on tun7, enabling successful bulk uploads and clearing the backlog. A restart of the form-intake service had no effect, confirming the issue was network-layer, not application-level.
+
+Preventive action: Implement automated TCP MSS validation during tunnel configuration and enforce consistent MTU handling across all tunnel endpoints to prevent similar issues in future bulk data transfers.",132,False
+INC_01129,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-01T10:50:00Z):
++0m LOG idp-60 chronyd WARN: Can't synchronise: no selectable sources
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++24480m LOG idp-60 mfa WARN: code rejected user=u4471 reason=outside_window password=ok
++24480m30s LOG idp-94 mfa INFO: code accepted user=u4471
++24484m CHAT Dana: helpdesk flooded, one-time codes bounce and then work on the second go
++24488m CHAT Ines: users being slow, or someone spraying codes?
++24491m CHAT Dana: passwords are right every time and all rejects come from idp-60. idp-94 has none
++24494m CMD Ines: for h in idp-94 idp-60; do ssh $h chronyc tracking | grep -E 'Reference|System time'; done
+OUTPUT: Reference ID : 0A000A05
+System time : 0.0004 seconds slow of NTP time
+Reference ID : 00000000 ()
+System time : 0.0000 seconds (unsynchronised)
++24497m CMD Ines: ssh idp-60 'sed -i s/ntp19.corp.example/ntp4.corp.example/ /etc/chrony.conf && systemctl restart chronyd'
+OUTPUT: (no output)
++24499m CHAT Ines: pointed idp-60 at ntp4.corp.example, the old server is gone
++24504m LOG idp-60 mfa WARN: code rejected user=u2093 reason=outside_window password=ok
++24505m CHAT Dana: it's got a source now, codes still bouncing
++24507m CMD Ines: ssh idp-60 chronyc makestep
+OUTPUT: 200 OK
++24509m CMD Ines: ssh idp-60 chronyc tracking | grep 'System time'
+OUTPUT: System time : 0.0002 seconds slow of NTP time
++24530m CHAT Dana: forced the clock over. 99% accepted on idp-60 for the last 20 min, level with idp-94","Root cause: Clock synchronization on idp-60 was lost, causing valid time-based codes to be rejected; stepping the clock restored acceptance. The initial offset was not measured. Rejected codes were concentrated on idp-60 despite correct passwords; idp-94 accepted codes normally.
+Resolution: Configuring ntp4.corp.example as the time source did not immediately correct the clock, and rejections continued. Stepping the clock removed the offset, after which idp-60 accepted 99% of codes over 20 minutes.
+Preventive action: Alert on clock offset and lost time sources on login nodes, and configure several time servers.",confirmed,resolved,99%,Root cause: The synchronised code occupied idp-60 while the old server remained unsynchronised. The 00000000 synchronised code was not accepted by idp-60. Resolution: Restarting the server did not stop the rejected code. The 99% accepted code was forced over the 20-minute check. Preventive action: Check the current state of the idp-60 error and the 00000000 synchronised code.,,,,,,,,,,,,"Root cause: idp-60 lost NTP synchronization due to a failed source configuration, resulting in time drift that caused multi-factor authentication code rejections. Evidence shows idp-60 had no selectable NTP sources and was misconfigured to point to a decommissioned server.  
+
+Resolution: The NTP source on idp-60 was corrected to ntp4.corp.example, and chronyd was restarted. A manual makestep was applied to adjust the system time, verified by tracking output showing reduced drift. Code acceptance improved and stabilized, matching idp-94’s performance.  
+
+Preventive action: Review and validate NTP source availability and configuration in all identity gateways. Implement automated health checks for time synchronization and alert on drift exceeding threshold.",158,False
+INC_00206,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-18T03:50:00Z):
++0m LOG pg-data-55 ha-manager WARN: promoted to primary, previous primary pg-data-212 rejoined as standby
++4m LOG app-06 rate-calc ERROR: cannot execute INSERT in a read-only transaction
++5m LOG app-09 billing ERROR: cannot execute UPDATE in a read-only transaction
++7m CHAT Oluchi: writes failing in 5 services plus billing. reads are fine
++10m CMD Callum: dig +short data-db.corp.example
+OUTPUT: 10.30.1.212
++11m CHAT Callum: alias still resolves to 10.30.1.212, the demoted node
++15m CMD Oluchi: ssh app-06 ss -tnp dport = :5432
+OUTPUT: ESTAB 10.20.4.6:51122 10.30.1.212:5432 users:((rate-calc))
++17m CHAT Oluchi: their sockets still go to 10.30.1.212 though. restarting the lot
++20m CMD Oluchi: deployctl restart --consumers-of data-db.corp.example --include billing
+OUTPUT: 6 services restarted
++34m CHAT Oluchi: restarted every service, none of them can write
++38m LOG app-09 billing ERROR: cannot execute UPDATE in a read-only transaction
++39m CMD Callum: ssh app-09 grep -n db_host /etc/billing/app.conf
+OUTPUT: 14:db_host = 10.30.1.212
++41m CHAT Callum: the alias needs to be corrected; no change yet","Root cause: After failover, the DNS alias still directed clients to 10.30.1.212, which had become a read-only standby. billing also had the former IP hardcoded.
+Resolution: Restarting all 6 services failed to restore writes because the stale alias was not corrected.
+Preventive action: Verify alias updates during failover, remove hardcoded addresses, and perform write checks.",confirmed,unresolved,OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTIONS: - OPTION,"Root cause: The alias in pg-data-55 had restarted and restarted every service, but the service node was still working. The alias restarted every service, and the service restarted every service. Resolution: Restarting every service did not stop the write-only transaction. The recurrence is unverified; no change is reported. Preventive action: Restart every service before deleting the service, and keep the alias valid during reads.",,,,,,,,,,,,"Root cause: The database cluster entered a read-only state after a promotion of pg-data-55 to primary, causing all services to attempt writes to the demoted node (10.30.1.212), which is no longer active. Configuration files still reference the old node IP, confirming misconfiguration as a contributing factor.  
+
+Resolution: Services were restarted after identifying the incorrect database host in configuration files. However, writes remain blocked, indicating the read-only state persists and has not been fully resolved.  
+
+Preventive action: Update configuration management to enforce dynamic host resolution via service discovery, and implement automated validation of database endpoints during deployment.",134,False
+INC_00144,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-11T12:25:00Z):
++0m LOG vm-660 tidy-state ERROR: cannot open /srv/state/sessions: permission denied
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++23040m LOG vm-660 notify-hub ERROR: session create failed: no space left on device
++23041m45s CHAT Sven: Initial assessment only; need to check the evidence.
++23042m CHAT Ravi: logins failing on vm-660, says disk full but I see 73% free
++23046m CHAT Ravi: quota maybe?
++23047m CMD Sven: df -h /srv/state; df -i /srv/state
+OUTPUT: /dev/vdc1 40G 27% /srv/state
+/dev/vdc1 5242880 5242880 0 100% /srv/state
++23048m CHAT Sven: no quotas on that box. it's out of inodes
++23050m CMD Sven: find /srv/state/sessions -type f | wc -l
+OUTPUT: 5127537
++23053m CMD Sven: sudo find /srv/state/sessions -type f -mtime +0 -delete
+OUTPUT: (no output)
++23069m CMD Sven: df -i /srv/state --output=ipcent
+OUTPUT: IUse%
+9%
++23070m CHAT Sven: cleared everything older than a day, inodes at 9% and people can log in
++23095m CMD Sven: permctl restore /srv/state/sessions --from-policy
+OUTPUT: permissions restored
++23102m LOG vm-660 tidy-state INFO: cleanup completed successfully
++23103m CMD Ravi: systemctl list-timers tidy-state; journalctl -u tidy-state -n 1
+OUTPUT: last run succeeded (exit 0)
++23104m CHAT Ravi: permissions corrected; cleanup timer succeeded on its next run. still don't know why they changed
++23106m CHAT Sven: logins still working and timer recovered","Root cause: The /srv/state filesystem ran out of inodes because 5127537 session files had accumulated, even though only 27% of its capacity was used. The cleanup timer had been unable to access its directory. Who or what altered the directory permissions is not known.
+Resolution: Removing session files older than one day reduced inode use to 9% and restored logins. Correcting permissions allowed the next cleanup run to succeed; logins remained available.
+Preventive action: Audit unexpected permission changes on /srv/state/sessions and enforce the intended policy. Alert on inode usage and on failed cleanup jobs.",partially_confirmed,resolved,"Root cause: The root cause is unconfirmed: the space on /srv/state/sessions is unconfirmed, and the space is still in inodes. The reason is unconfirmed: the inodes are still 9% and the disk is still being restored. Resolution: Clearing the old space by itself failed, but the administrator's opinion is unconfirmed. The temporary restore was restored on its next run, but the timer restored the old space and timer restored again. Preventive action: Clear older space and restore old space by itself before the next run.",LOG vm-660 tidy-state ERROR: no quotas on that box. it's out of inodes +23050m CMD Sven: df -h /srv/state; df -i /srv/state; df -i /srv/state --output=ipcent,,,,,,,,,,,,"Root cause: The system ran out of inodes in /srv/state/sessions due to a large number of stale session files, likely caused by a failure in the tidy-state service to properly clean up old sessions or a permission change that prevented cleanup.  
+
+Resolution: Inodes were cleared by removing files older than one day, restoring proper permissions via permctl, and verifying the tidy-state timer resumed successfully. Logins resumed and system stability was confirmed.  
+
+Preventive action: Implement a configurable inode threshold and enforce session cleanup policies with audit logging. Investigate the root cause of permission changes to the sessions directory.",124,False

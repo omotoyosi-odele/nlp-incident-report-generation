@@ -1,0 +1,1923 @@
+# Incident scenario catalogue: 25 scenarios, 5 categories.
+# Design specification only. All infrastructure, identifiers and records are fictional.
+catalogue:
+  version: "1.0"
+  conventions:
+    placeholders: "{{name}} refers to a parameter of the same scenario. Substituting every `example` yields one complete, internally consistent sample."
+    time: "`t` is minutes from first detection. It may be an expression over parameters. Any duration mentioned in text must be derivable from `t` or a parameter."
+    record_ids: "L = log event, M = chat message, C = command, E = evidence item, H = hypothesis, A = intervention, V = variant. IDs are bookkeeping and must be stripped from model input."
+    evidence: "`fact` is the neutral meaning; `src` lists the raw records that expose it. `absent: true` marks something that was never observed; it may justify 'unknown' or 'unverified', never a positive claim. `derived: [x]` marks a value computed from source timestamps or readings, not printed in them."
+    interventions: "`result` is judged only from `judged_by` evidence recorded after the action. Command output such as 'ok' shows that the command ran, not that it worked."
+    ground_truth: "Lists of atomic claims. kind = fact | hypothesis | unknown | recommendation. Every claim cites evidence in `ev`."
+  layers:
+    logic: [causal_mechanism, hypotheses, evidence, interventions, observed_outcome, parameters, constraints, variants, ground_truth]
+    surface: [logs.msg, conversation.say, commands.out]
+    interface: "Each surface record carries typed fields (host, svc, lvl, act, kind). The language layer may rewrite wording and format, but may not add, drop or change an evidence item."
+  enums:
+    root_cause_status:
+      confirmed: "Mechanism directly observed, or isolated by a change with verified effect, and alternatives ruled out."
+      partially_confirmed: "The immediate mechanism is confirmed; why it arose is not."
+      unconfirmed: "Two or more explanations remain open."
+    outcome_status:
+      resolved: "Impact ended and was verified after the action."
+      partially_resolved: "Measured improvement with residual impact."
+      mitigated_temporarily: "Impact ended, but the fault or its driver is still in place."
+      unresolved: "Impact continues at the end of the record."
+      recovered_unattributed: "Impact ended, but no action can be credited."
+      unverified: "Action executed; no adequate check of its effect."
+    intervention_result: [effective, partially_effective, ineffective, not_applied, unverified, unattributable]
+    dialogue_act: [report_symptom, share_finding, hypothesis, refute, propose_action, report_action, report_result, premature_claim, caveat, handoff]
+  language_controls:   # sampled independently of every scenario parameter
+    log_format: [syslog, json_lines, logfmt, app_bracketed]
+    chat_register: [terse, neutral, verbose, non_native, jargon_heavy]
+    speaker_pool: [Ines, Tobias, Marek, Oluchi, Priyanka, Sven, Dana, Ravi, Yuki, Callum]
+    chat_noise: {typos: [none, light, moderate], off_topic_lines: [0, 3], interleaved_threads: [false, true]}
+    log_noise: {unrelated_lines: [0, 12], unrelated_warnings: [0, 3]}
+    report_style: [compact, full_sentences, passive_formal]
+  sampling_controls:   # act on scenario logic; independent of language_controls
+    base_vs_variant: {base: 0.5, V1: 0.25, V2: 0.25}
+    drop_failed_first_attempt:
+      probability: 0.4
+      applies_to: [CPU-01, CPU-03, CPU-04, DB-01, DB-02, DB-04, DISK-01, NET-01, NET-02, NET-04, AUTH-01, AUTH-02]
+      rule: "Remove A1 with its command, its report_action and report_result messages, later symptom logs, dependent evidence and the matching resolution claim. Recompute root_cause_status if that evidence was needed."
+    record_truncation: {probability: 0.1, rule: "Cut the record before the last verification; outcome_status becomes unverified."}
+    evidence_dropout: {probability: 0.15, rule: "Remove one supporting record; delete or downgrade every claim whose evidence no longer stands."}
+    identity_pooling:
+      rule: "Merge service, host and job names into shared pools across all scenarios before sampling. The per-scenario lists below are examples; used as they stand, a service name would reveal its scenario."
+    decoy_caveats:
+      probability: 0.5
+      rule: "Insert a doubt into a scenario with a confirmed cause. Later evidence settles it, so the label does not change."
+      lines:
+        CPU-01: {after: M4, settled_by: E7, say: "honestly not sure this is the rules, could be anything in that release"}
+        CPU-03: {after: M4, settled_by: E7, say: "can't rule out the node itself yet"}
+        DB-01: {after: M4, settled_by: E6, say: "might just be a busy day, I can't tell"}
+        DB-02: {after: M4, settled_by: E8, say: "no idea if the store even has the right value"}
+        DB-03: {after: M2, settled_by: E5, say: "we don't know that restarting will change anything"}
+        DB-04: {after: M4, settled_by: E6, say: "not certain it's the replica count, it's only a guess so far"}
+        DISK-01: {after: M3, settled_by: E6, say: "unclear to me what's eating it, may never find out"}
+        DISK-03: {after: M3, settled_by: E7, say: "can't say yet whether it's data or logs"}
+        DISK-04: {after: M1, settled_by: E4, say: "hard to know from inside the guest"}
+        NET-01: {after: M4, settled_by: E7, say: "I can't prove it's the tunnel"}
+        NET-02: {after: M2, settled_by: E6, say: "not sure where the time goes, might be their side"}
+        AUTH-02: {after: M3, settled_by: E6, say: "we may not be able to tell who's behind it"}
+        AUTH-03: {after: M3, settled_by: E6, say: "might be coincidence, sample's small"}
+        AUTH-04: {after: M1, settled_by: E4, say: "can't exclude stolen tokens at this point"}
+    silent_uncertainty:
+      probability: 0.5
+      applies_to: [CPU-02, CPU-04, CPU-05, DB-05, DISK-02, DISK-05, NET-03, NET-04, NET-05, AUTH-05]
+      rule: "Delete the caveat messages. Evidence that existed only there becomes `absent: true`, and other claims that cited it are removed. Uncertainty must then be inferred from missing evidence."
+    extra_failed_attempts:
+      probability: 0.4
+      applies_to: [CPU-05, DB-05, DISK-05, NET-05, AUTH-05]
+      rule: "Add one ineffective attempt with evidence that it failed, so that a single intervention does not signal an unconfirmed cause."
+scenarios:
+- id: CPU-01
+  category: cpu_overload
+  title: Catastrophic regex backtracking introduced by a rules update
+  root_cause_status: confirmed
+  outcome_status: resolved
+  confusable_with: [CPU-02, CPU-04]
+  causal_mechanism: >-
+    A validation rule with nested quantifiers is shipped as configuration, not code. Certain long inputs
+    trigger exponential matching time, so a handful of requests pins every worker thread. Restarting clears
+    the threads only until the next such input arrives.
+  symptoms: [CPU near saturation on all service nodes, gateway timeouts, request volume unchanged, brief recovery after restart]
+  logs:
+    - {id: L1, t: -14, host: "{{host}}", svc: "{{svc}}", lvl: INFO, msg: "rule bundle {{bundle}} loaded, 3 patterns changed"}
+    - {id: L2, t: 0, host: gw-02, svc: gateway, lvl: ERROR, msg: "upstream {{svc}} timed out after 30000ms path={{path}}"}
+    - {id: L3, t: 2, host: "{{host}}", svc: "{{svc}}", lvl: WARN, msg: "worker pool saturated active={{workers}}/{{workers}} queued=212"}
+    - {id: L4, t: "10 + relapse_min", host: "{{host}}", svc: "{{svc}}", lvl: WARN, msg: "worker pool saturated active={{workers}}/{{workers}} queued=187"}
+  conversation:
+    - {id: M1, t: 3, by: A, act: report_symptom, say: "{{svc}} is pegged, {{cpu_peak}}% on every node. gateway throwing timeouts"}
+    - {id: M2, t: 5, by: B, act: refute, say: "not load. requests per second are sitting where they were all morning"}
+    - {id: M3, t: 11, by: A, act: report_action, say: "bounced the service, cpu is down"}
+    - {id: M4, t: "13 + relapse_min", by: A, act: report_result, say: "aaand it's back. lasted about {{relapse_min}} min"}
+    - {id: M5, t: "20 + relapse_min", by: B, act: propose_action, say: "every busy thread is inside the pattern matcher. going back to bundle {{prev_bundle}}"}
+    - {id: M6, t: "55 + relapse_min", by: B, act: report_result, say: "half an hour on {{prev_bundle}}, cpu {{cpu_after}}%, no timeouts"}
+  commands:
+    - {id: C1, t: 10, by: A, kind: remediation, cmd: "systemctl restart {{svc}}", out: ""}
+    - {id: C2, t: "16 + relapse_min", by: B, kind: diagnostic, cmd: "jstack $(pgrep -f {{svc}}) | grep -A3 RUNNABLE | grep -c regex.Pattern", out: "{{workers}}"}
+    - {id: C3, t: "18 + relapse_min", by: B, kind: diagnostic, cmd: "jstat -gcutil $(pgrep -f {{svc}}) 1000 1", out: "O=41.20 FGC=2 FGCT=0.18"}
+    - {id: C4, t: "24 + relapse_min", by: B, kind: remediation, cmd: "rulesctl activate {{prev_bundle}} --service {{svc}}", out: "active bundle: {{prev_bundle}}"}
+  hypotheses:
+    H1: {text: Expensive pattern matching from the new rule bundle, truth: true_cause}
+    H2: {text: Traffic surge, truth: refuted}
+    H3: {text: Garbage-collection pressure, truth: refuted}
+  evidence:
+    - {id: E1, src: [M1, L2, L3], fact: "CPU at {{cpu_peak}}% with all {{workers}} workers busy and gateway timeouts"}
+    - {id: E2, src: [L1], fact: "Bundle {{bundle}} changed three patterns 14 minutes before onset", supports: [H1]}
+    - {id: E3, src: [M2], fact: Request rate unchanged, rules_out: [H2]}
+    - {id: E4, src: [C2], fact: "All {{workers}} workers executing regex matching", supports: [H1]}
+    - {id: E5, src: [C3], fact: Old generation 41% full with negligible full-GC time, rules_out: [H3]}
+    - {id: E6, src: [M4, L4], fact: "Saturation returned {{relapse_min}} minutes after restart"}
+    - {id: E7, src: [M6], fact: "CPU {{cpu_after}}% and no timeouts 30 minutes after reverting to {{prev_bundle}}", supports: [H1]}
+  interventions:
+    - {id: A1, cmd: [C1], action: Restart service, result: ineffective, judged_by: [E6]}
+    - {id: A2, cmd: [C4], action: Revert rule bundle, result: effective, judged_by: [E7]}
+  observed_outcome: Restart gave short-lived relief; reverting the bundle ended the overload and this held for 30 minutes.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E2, E4, E7], text: "Patterns introduced by rule bundle {{bundle}} caused runaway regular-expression matching that occupied all {{workers}} worker threads."}
+      - {kind: fact, ev: [E3, E5], text: "Neither increased traffic nor garbage collection explains the overload."}
+    resolution:
+      - {kind: fact, ev: [E6], text: "A service restart did not hold: saturation recurred within {{relapse_min}} minutes."}
+      - {kind: fact, ev: [E7], text: "Reactivating {{prev_bundle}} lowered CPU to {{cpu_after}}%, and timeouts had stopped when checked 30 minutes later."}
+    preventive_action:
+      - {kind: recommendation, ev: [E2, E4], text: "Test rule bundles for worst-case matching time before release and enforce a per-match time limit."}
+  parameters:
+    structural:
+      delivery_path: {values: [config_bundle, code_release, tenant_supplied_rule], example: config_bundle, effect: Changes the change-event log and the rollback mechanism}
+      isolating_fix: {values: [revert_bundle, disable_single_rule, linear_time_engine], example: revert_bundle, effect: Changes A2 and how specific the root cause can be}
+    magnitude:
+      cpu_peak: {range: [92, 100], example: 98}
+      cpu_after: {range: [18, 45], example: 31}
+      relapse_min: {range: [3, 25], example: 7}
+      workers: {values: [16, 32, 48, 64], example: 32}
+    identity:
+      svc: {values: [form-intake, claims-parser, address-check], example: form-intake}
+      host: {pattern: "{{svc}}-NN", example: form-intake-04}
+      path: {values: [/v2/submit, /v1/parse, /v1/verify], example: /v2/submit}
+      bundle: {pattern: rb-NNNN, example: rb-2207}
+      prev_bundle: {pattern: rb-NNNN, example: rb-2198}
+  constraints: ["cpu_after < cpu_peak - 40", "int(prev_bundle[3:]) < int(bundle[3:])"]
+  variants:
+    - {id: V1, change: Remove C2 (no thread dump taken), root_cause_status: partially_confirmed, outcome_status: resolved, report_effect: Attribute the fault to the bundle but list the matching mechanism as unknown}
+    - {id: V2, change: Remove M6, root_cause_status: partially_confirmed, outcome_status: unverified, report_effect: Regex matching is confirmed, its link to the bundle becomes a hypothesis, and no effect of the revert was recorded}
+  trap: The restart message sounds like a fix, and the later relapse overrides it.
+
+- id: CPU-02
+  category: cpu_overload
+  title: Garbage-collection thrash from a heap that never empties
+  root_cause_status: partially_confirmed
+  outcome_status: mitigated_temporarily
+  confusable_with: [CPU-01, CPU-04]
+  causal_mechanism: >-
+    Retained objects fill the old generation, so the runtime spends most CPU time on full collections that
+    reclaim almost nothing. High CPU is a consequence of memory pressure. Adding replicas or heap postpones the
+    problem without removing whatever retains the memory.
+  symptoms: [High CPU, long pauses and request timeouts, gradual onset over days, new replicas degrade in turn]
+  logs:
+    - {id: L1, t: -6, host: "{{host}}", svc: "{{svc}}", lvl: WARN, msg: "Pause Full (Ergonomics) {{heap_used_gb}}G->{{heap_post_gb}}G({{heap_gb}}G) {{pause_ms}}ms"}
+    - {id: L2, t: 0, host: gw-01, svc: gateway, lvl: ERROR, msg: "504 from {{svc}} after 15000ms"}
+    - {id: L3, t: 75, host: "{{svc}}-new-1", svc: "{{svc}}", lvl: WARN, msg: "Pause Full (Ergonomics) {{heap_used_gb}}G->{{heap_post_gb}}G({{heap_gb}}G) {{pause_ms}}ms"}
+  conversation:
+    - {id: M1, t: 4, by: A, act: hypothesis, say: "cpu {{cpu_peak}}% on {{svc}}. smells like load, adding {{extra_replicas}} replicas"}
+    - {id: M2, t: 80, by: A, act: report_result, say: "error rate halved after the new ones joined but now they're pausing too"}
+    - {id: M3, t: 86, by: B, act: share_finding, say: "that isn't work, it's the collector. {{gc_pct}}% of wall time"}
+    - {id: M4, t: 95, by: B, act: propose_action, say: "raising max heap to {{heap_new_gb}}G to buy time. did anyone grab a heap dump?"}
+    - {id: M5, t: 96, by: A, act: caveat, say: "no, the box was too far gone when I tried"}
+    - {id: M6, t: 160, by: B, act: caveat, say: "timeouts gone, gc under 5%. old gen is still creeping up though, {{slope_mb}} MB an hour"}
+  commands:
+    - {id: C1, t: 6, by: A, kind: remediation, cmd: "deployctl scale {{svc}} --add {{extra_replicas}}", out: "scaled, {{extra_replicas}} new instances healthy"}
+    - {id: C2, t: 84, by: B, kind: diagnostic, cmd: "gcstat --service {{svc}} --window 10m", out: "time_in_gc={{gc_pct}}% full_gc=46 reclaimed_per_full_avg=2%"}
+    - {id: C3, t: 100, by: B, kind: remediation, cmd: "deployctl set-env {{svc}} MAX_HEAP={{heap_new_gb}}g", out: "rollout complete"}
+  hypotheses:
+    H1: {text: Full collections driven by retained heap, truth: true_cause}
+    H2: {text: Demand exceeds compute capacity, truth: refuted}
+    H3: {text: A specific leak or unbounded cache retains the objects, truth: open}
+  evidence:
+    - {id: E1, src: [M1, L2], fact: "CPU {{cpu_peak}}% with gateway 504s"}
+    - {id: E2, src: [L1, C2, M3], fact: "Collector used {{gc_pct}}% of time and each full collection reclaimed about 2%", supports: [H1]}
+    - {id: E3, src: [C1, M2, L3], fact: "{{extra_replicas}} extra replicas halved errors, then showed the same pauses", rules_out: [H2]}
+    - {id: E4, src: [C3, M6], fact: "With the heap raised to {{heap_new_gb}} GB, timeouts stopped and GC time fell below 5%", supports: [H1]}
+    - {id: E5, src: [M6], fact: "Old generation still growing {{slope_mb}} MB per hour", supports: [H3]}
+    - {id: E6, src: [M5], fact: No heap dump was captured, inconclusive: [H3]}
+  interventions:
+    - {id: A1, cmd: [C1], action: Add replicas, result: partially_effective, judged_by: [E3]}
+    - {id: A2, cmd: [C3], action: Raise maximum heap, result: effective, judged_by: [E4, E5], note: Effective on impact only}
+  observed_outcome: Impact ended after the heap increase, but memory growth continues, so recurrence is expected.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E2, E4], text: "CPU was consumed by repeated full garbage collections that recovered almost no memory, rather than by request processing."}
+      - {kind: unknown, ev: [E5, E6], text: "What retains the memory is not established, because no heap dump exists."}
+    resolution:
+      - {kind: fact, ev: [E3], text: "Adding {{extra_replicas}} replicas helped only partly, since the new instances developed the same pauses."}
+      - {kind: fact, ev: [E4, E5], text: "Increasing the heap to {{heap_new_gb}} GB stopped the timeouts. This is a temporary mitigation: retained memory still grows by {{slope_mb}} MB per hour."}
+    preventive_action:
+      - {kind: recommendation, ev: [E5, E6], text: "Capture heap dumps automatically at a memory threshold, use them to find the retaining code, and alert on post-collection heap size."}
+  parameters:
+    structural:
+      growth_driver: {values: [unidentified, unbounded_cache, listener_leak], example: unidentified, effect: Identified drivers add a heap-dump record and upgrade the status to confirmed}
+      first_attempt: {values: [add_replicas, add_cpu, restart], example: add_replicas, effect: Changes the shape of the misleading early improvement}
+    magnitude:
+      cpu_peak: {range: [85, 99], example: 94}
+      gc_pct: {range: [55, 90], example: 71}
+      heap_gb: {values: [4, 8, 12], example: 8}
+      heap_used_gb: {derive: "round(heap_gb * 0.99, 1)", example: 7.9}
+      heap_post_gb: {derive: "round(heap_gb * 0.97, 1)", example: 7.8}
+      heap_new_gb: {derive: "heap_gb * 2", example: 16}
+      pause_ms: {range: [1800, 9000], example: 4210}
+      slope_mb: {range: [40, 400], example: 130}
+      extra_replicas: {range: [2, 6], example: 3}
+    identity:
+      svc: {values: [quote-engine, itinerary-api, stock-view], example: quote-engine}
+      host: {pattern: "{{svc}}-NN", example: quote-engine-02}
+  constraints: ["gc_pct < cpu_peak", "heap_post_gb <= heap_used_gb"]
+  variants:
+    - {id: V1, change: Add a heap dump showing one cache holding most of the heap, root_cause_status: confirmed, outcome_status: mitigated_temporarily, report_effect: Name the cache; the mitigation wording stays}
+    - {id: V2, change: "Replace M6 with a relapse after A2", root_cause_status: partially_confirmed, outcome_status: unresolved, report_effect: Report the heap increase as ineffective}
+  trap: Two actions each improve metrics, yet neither removes the cause.
+
+- id: CPU-03
+  category: cpu_overload
+  title: Container CPU throttling while the host is nearly idle
+  root_cause_status: confirmed
+  outcome_status: resolved
+  confusable_with: [NET-01, NET-02, CPU-05]
+  causal_mechanism: >-
+    A configuration change lowers a container's CPU quota. The kernel pauses the container for most of each
+    scheduling period, so latency climbs even though host CPU looks healthy.
+  symptoms: [Service timeouts, low host CPU, no slow dependency, onset right after a configuration sync]
+  logs:
+    - {id: L1, t: -9, host: ctl-01, svc: config-sync, lvl: INFO, msg: "applied profile {{profile}} to {{svc}} cpu_limit={{limit_new}}m (was {{limit_old}}m)"}
+    - {id: L2, t: 0, host: "{{node}}", svc: "{{svc}}", lvl: WARN, msg: "request exceeded deadline 2000ms handler={{handler}}"}
+    - {id: L3, t: 1, host: "{{node}}", svc: health, lvl: WARN, msg: "readiness probe timeout pod={{svc}}-7c9f"}
+  conversation:
+    - {id: M1, t: 3, by: A, act: report_symptom, say: "{{svc}} p99 at {{p99_bad}} ms. node looks bored though, {{host_cpu}}% cpu"}
+    - {id: M2, t: 5, by: B, act: hypothesis, say: "network then? or the db"}
+    - {id: M3, t: 8, by: A, act: refute, say: "db calls come back in 4 ms, and I can reach everything fine from the pod"}
+    - {id: M4, t: 14, by: B, act: report_result, say: "recreated the pod, no difference at all"}
+    - {id: M5, t: 21, by: A, act: propose_action, say: "it's being held back by the scheduler {{throttle_pct}}% of the time. putting the old limit back"}
+    - {id: M6, t: 45, by: A, act: report_result, say: "p99 {{p99_ok}} ms for the last 20 min, probes green"}
+  commands:
+    - {id: C1, t: 11, by: B, kind: remediation, cmd: "kubectl delete pod {{svc}}-7c9f", out: 'pod "{{svc}}-7c9f" deleted'}
+    - {id: C2, t: 18, by: A, kind: diagnostic, cmd: "kubectl exec {{svc}}-b41d -- cat /sys/fs/cgroup/cpu.stat", out: "nr_periods {{periods}}\nnr_throttled {{throttled}}"}
+    - {id: C3, t: 23, by: A, kind: remediation, cmd: "kubectl set resources deploy/{{svc}} --limits=cpu={{limit_old}}m", out: "deployment.apps/{{svc}} resource requirements updated"}
+    - {id: C4, t: 44, by: A, kind: diagnostic, cmd: "kubectl exec {{svc}}-f02a -- cat /sys/fs/cgroup/cpu.stat", out: "nr_periods 11800\nnr_throttled 24"}
+  hypotheses:
+    H1: {text: CPU quota set too low, truth: true_cause}
+    H2: {text: Slow database or network, truth: refuted}
+    H3: {text: Host CPU exhaustion, truth: refuted}
+  evidence:
+    - {id: E1, src: [M1, L2], fact: "p99 latency {{p99_bad}} ms with deadline breaches"}
+    - {id: E2, src: [M1], fact: "Host CPU only {{host_cpu}}%", rules_out: [H3]}
+    - {id: E3, src: [M3], fact: Database calls take 4 ms and dependencies are reachable, rules_out: [H2]}
+    - {id: E4, src: [L1], fact: "Profile {{profile}} cut the limit from {{limit_old}}m to {{limit_new}}m nine minutes before onset", supports: [H1]}
+    - {id: E5, src: [C2, M5], fact: "Container throttled in {{throttle_pct}}% of periods", supports: [H1]}
+    - {id: E6, src: [M4], fact: Recreating the pod changed nothing}
+    - {id: E7, src: [C3, M6, C4], fact: "After restoring the {{limit_old}}m limit, p99 {{p99_ok}} ms and throttling near zero", supports: [H1]}
+  interventions:
+    - {id: A1, cmd: [C1], action: Recreate pod, result: ineffective, judged_by: [E6]}
+    - {id: A2, cmd: [C3], action: Restore CPU limit, result: effective, judged_by: [E7]}
+  observed_outcome: Latency returned to normal once the previous limit was restored.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E4, E5, E7], text: "Profile {{profile}} reduced the container CPU limit from {{limit_old}}m to {{limit_new}}m, and the resulting throttling in {{throttle_pct}}% of scheduling periods delayed requests past their deadline."}
+      - {kind: fact, ev: [E2, E3], text: "The host had spare CPU ({{host_cpu}}% used), and the database and network were healthy."}
+    resolution:
+      - {kind: fact, ev: [E6], text: "Replacing the pod had no effect."}
+      - {kind: fact, ev: [E7], text: "Reinstating the {{limit_old}}m limit brought p99 latency down to {{p99_ok}} ms, with throttling almost eliminated."}
+    preventive_action:
+      - {kind: recommendation, ev: [E2, E5], text: "Alert on container throttling ratio as well as host CPU, and require review of limit reductions for latency-sensitive services."}
+  parameters:
+    structural:
+      limit_change_source: {values: [config_profile, namespace_default, autoscaler_recommendation], example: config_profile, effect: Changes the origin event and the preventive action}
+      ruled_out_dependency: {values: [database, cache, downstream_api], example: database, effect: Changes M2 and M3}
+    magnitude:
+      limit_old: {values: [1000, 2000, 4000], example: 2000}
+      limit_new: {values: [250, 500, 1000], example: 500}
+      host_cpu: {range: [8, 40], example: 22}
+      periods: {range: [4000, 9000], example: 6000}
+      throttled: {derive: "round(periods * throttle_pct / 100)", example: 4920}
+      throttle_pct: {range: [55, 95], example: 82}
+      p99_bad: {range: [2100, 9000], example: 3400}
+      p99_ok: {range: [90, 400], example: 180}
+    identity:
+      svc: {values: [seat-map, tariff-api, label-render], example: seat-map}
+      node: {pattern: worker-NN, example: worker-11}
+      handler: {values: [render, lookup, price], example: render}
+      profile: {values: [lean-2, cost-tier-b, std-small], example: lean-2}
+  constraints: ["limit_new * 2 <= limit_old", "p99_bad > 2000", "p99_ok < 2000"]
+  variants:
+    - {id: V1, change: Remove L1, root_cause_status: partially_confirmed, outcome_status: resolved, report_effect: Throttling is confirmed; who or what changed the limit is unknown}
+    - {id: V2, change: "M6 reports p99 improved to about half, still over the deadline", root_cause_status: partially_confirmed, outcome_status: partially_resolved, report_effect: Report throttling as one contributor and residual latency as unexplained}
+  trap: Low host CPU inside the CPU category. The answer is not "high CPU".
+
+- id: CPU-04
+  category: cpu_overload
+  title: Retry storm sustained after the original trigger cleared
+  root_cause_status: partially_confirmed
+  outcome_status: partially_resolved
+  confusable_with: [CPU-01, CPU-02, DB-04]
+  causal_mechanism: >-
+    A short dependency slowdown makes clients time out and retry immediately without backoff. Retries multiply
+    the load, which causes more timeouts. The loop sustains itself after the dependency recovers, and added
+    capacity is absorbed by further retries.
+  symptoms: [CPU saturation, request rate several times normal, few distinct operations, overload outlives the dependency slowdown]
+  logs:
+    - {id: L1, t: -5, host: "{{host}}", svc: "{{svc}}", lvl: WARN, msg: "call to {{dep}} slow 2900ms"}
+    - {id: L2, t: 0, host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "deadline exceeded op_id=7e1c attempt={{max_attempt}}"}
+    - {id: L3, t: 4, host: "{{host}}", svc: "{{svc}}", lvl: INFO, msg: "call to {{dep}} ok 21ms"}
+    - {id: L4, t: 40, host: edge-01, svc: edge, lvl: INFO, msg: "429 returned client_group={{client_group}} count_1m={{rejects}}"}
+  conversation:
+    - {id: M1, t: 2, by: A, act: report_symptom, say: "{{svc}} at {{cpu_peak}}% and taking {{rps_bad}} rps, we normally see {{rps_ok}}"}
+    - {id: M2, t: 6, by: B, act: hypothesis, say: "marketing push? scaling out {{extra_nodes}} more"}
+    - {id: M3, t: 19, by: B, act: report_result, say: "new nodes went straight to the ceiling as well. nothing gained"}
+    - {id: M4, t: 24, by: A, act: share_finding, say: "same op ids over and over. only {{uniq_ops}} distinct per second in there"}
+    - {id: M5, t: 28, by: A, act: propose_action, say: "capping per client at the edge"}
+    - {id: M6, t: 50, by: A, act: report_result, say: "cpu {{cpu_after}}% and web users ok. {{client_group}} still getting rejected, they need to fix their client"}
+    - {id: M7, t: 53, by: B, act: caveat, say: "and no idea yet why {{dep}} hiccuped to begin with"}
+  commands:
+    - {id: C1, t: 8, by: B, kind: remediation, cmd: "deployctl scale {{svc}} --add {{extra_nodes}}", out: "scaled"}
+    - {id: C2, t: 22, by: A, kind: diagnostic, cmd: "reqlog tail {{svc}} --seconds 1 | stats total distinct:op_id", out: "total={{rps_bad}} distinct={{uniq_ops}}"}
+    - {id: C3, t: 30, by: A, kind: remediation, cmd: "edgectl ratelimit set {{svc}} --per-client {{cap}}rps", out: "policy active"}
+  hypotheses:
+    H1: {text: Client retries without backoff amplify load, truth: true_cause}
+    H2: {text: Genuine demand growth, truth: refuted}
+    H3: {text: A fault inside the dependency started the loop, truth: open}
+  evidence:
+    - {id: E1, src: [M1], fact: "CPU {{cpu_peak}}% at {{rps_bad}} rps against a normal {{rps_ok}} rps"}
+    - {id: E2, src: [C2, M4, L2], fact: "Only {{uniq_ops}} distinct operations per second; attempts reach {{max_attempt}}", supports: [H1], rules_out: [H2]}
+    - {id: E3, src: [L1, L3], fact: "{{dep}} was slow before onset and healthy again 4 minutes after it", supports: [H1]}
+    - {id: E4, src: [C1, M3], fact: "{{extra_nodes}} additional nodes saturated immediately", supports: [H1]}
+    - {id: E5, src: [M6], fact: "After per-client caps, CPU {{cpu_after}}% and web users served", supports: [H1]}
+    - {id: E6, src: [M6, L4], fact: "{{client_group}} requests still rejected"}
+    - {id: E7, src: [M7], fact: "Reason for the {{dep}} slowdown not identified", inconclusive: [H3]}
+  interventions:
+    - {id: A1, cmd: [C1], action: Scale out, result: ineffective, judged_by: [E4]}
+    - {id: A2, cmd: [C3], action: Per-client rate limit, result: partially_effective, judged_by: [E5, E6]}
+  observed_outcome: Overload ended and web users recovered; one client group remains degraded.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E1, E2, E3], text: "Repeated retries of the same operations inflated traffic to {{rps_bad}} rps, although only {{uniq_ops}} operations per second were distinct, and kept {{svc}} overloaded after {{dep}} had recovered."}
+      - {kind: unknown, ev: [E7], text: "Why {{dep}} slowed down initially remains undetermined."}
+    resolution:
+      - {kind: fact, ev: [E4], text: "Scaling out by {{extra_nodes}} nodes gave no benefit."}
+      - {kind: fact, ev: [E5, E6], text: "Rate limiting each client reduced CPU to {{cpu_after}}% and restored web traffic, but {{client_group}} is still being refused, so recovery is partial."}
+    preventive_action:
+      - {kind: recommendation, ev: [E2, E6], text: "Require exponential backoff with jitter and a retry budget in client libraries, starting with {{client_group}}."}
+      - {kind: recommendation, ev: [E7], text: "Investigate the initial {{dep}} slowdown separately."}
+  parameters:
+    structural:
+      trigger: {values: [dependency_blip, brief_network_loss, rolling_deploy], example: dependency_blip, effect: Changes L1 and L3 and the unknown claim}
+      breaker: {values: [per_client_cap, circuit_breaker, disable_client_retry], example: per_client_cap, effect: Changes who is left with residual impact}
+    magnitude:
+      cpu_peak: {range: [93, 100], example: 99}
+      cpu_after: {range: [40, 70], example: 58}
+      rps_ok: {range: [300, 2000], example: 900}
+      amplification: {range: [3, 7], example: 4}
+      rps_bad: {derive: "rps_ok * amplification", example: 3600}
+      uniq_ops: {derive: "round(rps_ok * 1.02)", example: 918}
+      max_attempt: {derive: "amplification + 1", example: 5}
+      extra_nodes: {range: [2, 8], example: 4}
+      cap: {values: [10, 20, 50], example: 20}
+      rejects: {range: [200, 3000], example: 1140}
+    identity:
+      svc: {values: [booking-core, order-intake, ledger-api], example: booking-core}
+      host: {pattern: "{{svc}}-NN", example: booking-core-03}
+      dep: {values: [inventory-svc, pricing-svc, address-svc], example: inventory-svc}
+      client_group: {values: [partner-batch, kiosk-fleet, mobile-legacy], example: partner-batch}
+  constraints: ["cpu_after < cpu_peak - 20", "uniq_ops < rps_bad / 2"]
+  variants:
+    - {id: V1, change: "C2 shows distinct close to total, and L2 shows attempt=1", root_cause_status: confirmed, outcome_status: resolved, report_effect: Counterfactual; genuine demand is now the cause and scaling out works}
+    - {id: V2, change: "Drop C2, M4 and the attempt field of L2", root_cause_status: unconfirmed, outcome_status: partially_resolved, report_effect: Retries and genuine demand both stay open}
+  trap: The rate limit works for some clients only, and the healthy dependency is easily blamed.
+
+- id: CPU-05
+  category: cpu_overload
+  title: Slow VM with two overlapping explanations and simultaneous recovery
+  root_cause_status: unconfirmed
+  outcome_status: recovered_unattributed
+  confusable_with: [CPU-03, NET-05]
+  causal_mechanism: >-
+    A VM slows down while hypervisor steal time is high and a local compression job is also running. The VM is
+    live-migrated just as the job finishes. Either factor could explain the slowdown, and the timing prevents
+    crediting the migration.
+  symptoms: [Service timeouts, raised load average, steal visible in a single sample, recovery coincides with two events]
+  logs:
+    - {id: L1, t: -3, host: "{{host}}", svc: cron, lvl: INFO, msg: "started {{job}}"}
+    - {id: L2, t: 0, host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "watchdog: request loop stalled {{stall_ms}}ms"}
+    - {id: L3, t: 21, host: "{{host}}", svc: cron, lvl: INFO, msg: "finished {{job}} rc=0"}
+    - {id: L4, t: 22, host: hv-ctl, svc: virt, lvl: INFO, msg: "live migration {{host}} {{hv_a}} -> {{hv_b}} completed"}
+  conversation:
+    - {id: M1, t: 4, by: A, act: report_symptom, say: "{{svc}} stalling on {{host}}, load average {{load}}"}
+    - {id: M2, t: 9, by: B, act: hypothesis, say: "one vmstat line has {{steal}}% steal, I bet it's a noisy neighbour"}
+    - {id: M3, t: 11, by: A, act: hypothesis, say: "or {{job}}, that kicked off just before"}
+    - {id: M4, t: 15, by: B, act: report_action, say: "asked for a move to {{hv_b}}"}
+    - {id: M5, t: 27, by: B, act: premature_claim, say: "stalls stopped. told you, neighbour"}
+    - {id: M6, t: 30, by: A, act: caveat, say: "the job ended a minute before the move. and our agent doesn't record steal, so there's no history to check"}
+  commands:
+    - {id: C1, t: 8, by: B, kind: diagnostic, cmd: "vmstat 1 1", out: "r=14 b=0 us=44 sy=9 id={{idle}} wa=0 st={{steal}}"}
+    - {id: C2, t: 10, by: A, kind: diagnostic, cmd: "ps -eo pcpu,comm --sort=-pcpu | head -3", out: "{{job_cpu}} zstd\n38.0 {{svc}}\n1.1 agent"}
+    - {id: C3, t: 14, by: B, kind: remediation, cmd: "virtctl migrate {{host}} --to {{hv_b}}", out: "migration requested"}
+    - {id: C4, t: 28, by: A, kind: diagnostic, cmd: "vmstat 1 1", out: "r=2 b=0 us=21 sy=4 id=75 wa=0 st=0"}
+  hypotheses:
+    H1: {text: CPU contention on the hypervisor, truth: open}
+    H2: {text: Local compression job consumed CPU, truth: open}
+  evidence:
+    - {id: E1, src: [L2, M1], fact: "Stalls of {{stall_ms}} ms at load average {{load}}"}
+    - {id: E2, src: [C1, M2], fact: "One sample showed {{steal}}% steal", supports: [H1]}
+    - {id: E3, src: [L1, C2, M3], fact: "{{job}} started 3 minutes before onset and used {{job_cpu}}% of a core", supports: [H2]}
+    - {id: E4, src: [L3, L4, M6], fact: The job ended one minute before migration completed, inconclusive: [H1, H2]}
+    - {id: E5, src: [M5, C4], fact: "Stalls had stopped by 27 minutes, with steal at 0"}
+    - {id: E6, src: [M6], fact: Steal is not collected historically, inconclusive: [H1]}
+  interventions:
+    - {id: A1, cmd: [C3], action: Live-migrate VM, result: unattributable, judged_by: [E4, E5]}
+  observed_outcome: The service recovered, but the migration and the end of the job were one minute apart.
+  ground_truth:
+    root_cause:
+      - {kind: unknown, ev: [E2, E3, E4], text: "The root cause is unconfirmed."}
+      - {kind: hypothesis, ev: [E2, E6], text: "Hypervisor contention is possible, but it rests on a single {{steal}}% steal reading with no history."}
+      - {kind: hypothesis, ev: [E3], text: "Competition from {{job}}, which began shortly before the stalls, is equally possible."}
+    resolution:
+      - {kind: fact, ev: [E4, E5], text: "The stalls ceased around the time {{host}} was moved to {{hv_b}}. The job had finished a minute before, so the recovery cannot be credited to the migration."}
+    preventive_action:
+      - {kind: recommendation, ev: [E6], text: "Record steal time continuously so that hypervisor contention can be tested."}
+      - {kind: recommendation, ev: [E3], text: "Limit the CPU share of {{job}} or move it off peak as a precaution."}
+  parameters:
+    structural:
+      event_gap: {values: [job_ends_first, migration_first, simultaneous], example: job_ends_first, effect: "All values stay unconfirmed while the gap is under 2 minutes; larger gaps make attribution possible"}
+      rival_process: {values: [log_compression, index_rebuild, virus_scan], example: log_compression, effect: Changes the H2 evidence}
+    magnitude:
+      steal: {range: [18, 45], example: 34}
+      idle: {derive: "47 - steal", example: 13}
+      job_cpu: {range: [85, 100], example: 97}
+      load: {range: [9, 30], example: 15}
+      stall_ms: {range: [1500, 8000], example: 3800}
+    identity:
+      svc: {values: [notify-hub, rate-calc, session-store], example: notify-hub}
+      host: {pattern: vm-NNN, example: vm-318}
+      job: {values: [archive-logs, nightly-pack, compress-audit], example: archive-logs}
+      hv_a: {pattern: hv-NN, example: hv-07}
+      hv_b: {pattern: hv-NN, example: hv-12}
+  constraints: ["hv_a != hv_b", "steal + 44 + 9 + idle == 100"]
+  variants:
+    - {id: V1, change: "The job ends at t=60 while recovery still follows the migration at t=22", root_cause_status: confirmed, outcome_status: resolved, report_effect: Contention is isolated because the job kept running after recovery}
+    - {id: V2, change: "The job ends at t=12, stalls stop at t=13, a sample at t=15 still shows high steal, and the migration completes at t=22", root_cause_status: confirmed, outcome_status: recovered_unattributed, report_effect: The job is implicated and the migration is irrelevant}
+  trap: A confident engineer claims a cause that the timeline does not support.
+
+- id: DB-01
+  category: db_connection
+  title: Application connection leak on an error path
+  root_cause_status: confirmed
+  outcome_status: resolved
+  confusable_with: [DB-04, DB-05]
+  causal_mechanism: >-
+    A new release opens a transaction and never closes it when an export fails. Abandoned sessions accumulate
+    until the application pool is empty. The database itself has spare capacity throughout.
+  symptoms: [Timeouts acquiring a connection, gradual onset after a release, database CPU low, restart helps for a while]
+  logs:
+    - {id: L1, t: -95, host: "{{host}}", svc: "{{svc}}", lvl: INFO, msg: "starting build {{build}}"}
+    - {id: L2, t: -30, host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "export failed: malformed row, aborting handler"}
+    - {id: L3, t: 0, host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "could not acquire connection within 10s (pool size={{pool}}, in use={{pool}}, waiting=41)"}
+    - {id: L4, t: "12 + refill_min", host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "could not acquire connection within 10s (pool size={{pool}}, in use={{pool}}, waiting=17)"}
+  conversation:
+    - {id: M1, t: 3, by: A, act: report_symptom, say: "{{svc}} can't get db connections. is {{db}} down?"}
+    - {id: M2, t: 6, by: B, act: refute, say: "db is up, {{db_conns}} of {{db_max}} in use, cpu 12%"}
+    - {id: M3, t: 14, by: A, act: premature_claim, say: "restarted {{svc}}, all good now"}
+    - {id: M4, t: "17 + refill_min", by: A, act: report_result, say: "spoke too soon, same errors again"}
+    - {id: M5, t: "26 + refill_min", by: B, act: propose_action, say: "nearly all of those sessions last ran the export query and never committed. {{prev_build}} didn't have that handler, let's go back"}
+    - {id: M6, t: "120 + 2 * refill_min", by: B, act: report_result, say: "watched it well past the point where it fell over last time. {{idle_after}} sessions sitting idle, no acquire errors"}
+  commands:
+    - {id: C1, t: 12, by: A, kind: remediation, cmd: "systemctl restart {{svc}}", out: ""}
+    - {id: C2, t: "22 + refill_min", by: B, kind: diagnostic, cmd: "psql -h {{db}} -c \"select state, left(query,28), count(*) from pg_stat_activity where usename='{{svc_user}}' group by 1,2\"", out: "idle in transaction | SELECT * FROM export_queue WH | {{leaked}}\nactive | SELECT id FROM accounts WHER | {{other}}"}
+    - {id: C3, t: "30 + refill_min", by: B, kind: remediation, cmd: "deployctl rollback {{svc}} --to {{prev_build}}", out: "rollback complete"}
+  hypotheses:
+    H1: {text: Export handler leaks connections, truth: true_cause}
+    H2: {text: Database down or at its connection limit, truth: refuted}
+    H3: {text: Pool too small for legitimate load, truth: refuted}
+  evidence:
+    - {id: E1, src: [L3], fact: "All {{pool}} pooled connections in use and requests queued"}
+    - {id: E2, src: [M1, M2], fact: "{{db}} up with {{db_conns}} of {{db_max}} connections and 12% CPU", rules_out: [H2]}
+    - {id: E3, src: [L1, L2, M5], fact: "Build {{build}} added the export handler, which failed before the outage", supports: [H1]}
+    - {id: E4, src: [C2], fact: "{{leaked}} sessions idle in transaction after the export query", supports: [H1], rules_out: [H3]}
+    - {id: E5, src: [C1, L4, M4], derived: [refill_min], fact: "Pool full again {{refill_min}} minutes after restart", supports: [H1]}
+    - {id: E6, src: [C3, M6], fact: "After rollback to {{prev_build}}, {{idle_after}} idle sessions and no errors beyond the previous time to failure", supports: [H1]}
+  interventions:
+    - {id: A1, cmd: [C1], action: Restart service, result: ineffective, judged_by: [E5]}
+    - {id: A2, cmd: [C3], action: Roll back build, result: effective, judged_by: [E6]}
+  observed_outcome: Rollback held for longer than the pool previously took to fill.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E1, E3, E4, E6], text: "The export handler added in build {{build}} left transactions open, and {{leaked}} abandoned sessions used up the {{pool}}-connection application pool."}
+      - {kind: fact, ev: [E2], text: "The database was available and well under its connection limit."}
+    resolution:
+      - {kind: fact, ev: [E5], text: "Restarting the service helped only until the pool refilled."}
+      - {kind: fact, ev: [E6], text: "Rolling back to {{prev_build}} stopped the build-up, and no acquisition errors were seen during an observation period longer than the earlier time to failure."}
+    preventive_action:
+      - {kind: recommendation, ev: [E3, E4], text: "Release connections on every error path, add a test for failed exports, and set an idle-in-transaction timeout."}
+  parameters:
+    structural:
+      leak_site: {values: [export_error_path, cancelled_request, nested_transaction], example: export_error_path, effect: Changes the query and state seen in C2}
+      leak_release: {values: [new_build, feature_flag, dependency_upgrade], example: new_build, effect: Changes the rollback mechanism}
+    magnitude:
+      pool: {values: [20, 40, 60], example: 40}
+      leaked: {derive: "pool - other", example: 37}
+      other: {range: [1, 4], example: 3}
+      db_conns: {derive: "pool + 35", example: 75}
+      db_max: {values: [300, 500], example: 300}
+      refill_min: {range: [15, 60], example: 25}
+      idle_after: {range: [0, 3], example: 1}
+    identity:
+      svc: {values: [report-builder, billing-portal, roster-api], example: report-builder}
+      svc_user: {pattern: svc_name, example: svc_report}
+      host: {pattern: "{{svc}}-NN", example: report-builder-01}
+      db: {pattern: pg-name-NN, example: pg-ledger-01}
+      build: {pattern: N.N.N, example: 4.18.0}
+      prev_build: {pattern: N.N.N, example: 4.17.3}
+  constraints: ["db_conns < db_max * 0.7", "leaked > pool * 0.8"]
+  variants:
+    - {id: V1, change: "C2 shows mostly active sessions with varied queries", root_cause_status: confirmed, outcome_status: resolved, report_effect: Counterfactual; the pool is undersized and enlarging it is the working fix}
+    - {id: V2, change: "Stop the record at M3", root_cause_status: unconfirmed, outcome_status: unverified, report_effect: Report the restart and the claim of recovery without treating it as resolution}
+  trap: '"All good now" is contradicted later in the log.'
+
+- id: DB-02
+  category: db_connection
+  title: Rotated database password not picked up by long-running pods
+  root_cause_status: confirmed
+  outcome_status: resolved
+  confusable_with: [AUTH-02, AUTH-04, DB-03]
+  causal_mechanism: >-
+    A database password is rotated and the secret store is updated correctly. Pods read it only at startup, so
+    those started before the rotation keep the old value and are rejected, while newer pods work.
+  symptoms: [Intermittent connection failures, only some pods affected, authentication errors in the database log, secret store correct]
+  logs:
+    - {id: L1, t: -12, host: vault-01, svc: secrets, lvl: INFO, msg: "rotated db/{{db_user}} version {{ver_old}} -> {{ver_new}}"}
+    - {id: L2, t: 0, host: "{{db}}", svc: postgres, lvl: ERROR, msg: 'password authentication failed for user "{{db_user}}" client={{old_pod_ip}}'}
+    - {id: L3, t: 1, host: "{{db}}", svc: postgres, lvl: INFO, msg: "connection authorized user={{db_user}} client={{new_pod_ip}}"}
+    - {id: L4, t: 13, host: "{{db}}", svc: postgres, lvl: ERROR, msg: 'password authentication failed for user "{{db_user}}" client={{old_pod_ip}}'}
+  conversation:
+    - {id: M1, t: 4, by: A, act: report_symptom, say: "about {{fail_pct}}% of {{svc}} calls dying on db connect, the rest fine"}
+    - {id: M2, t: 6, by: B, act: hypothesis, say: "someone guessing passwords against {{db}}? log is full of rejects"}
+    - {id: M3, t: 9, by: A, act: refute, say: "they're our own pods. forcing a secret resync"}
+    - {id: M4, t: 14, by: A, act: report_result, say: "sync says ok, rejects keep coming"}
+    - {id: M5, t: 20, by: B, act: share_finding, say: "the {{n_old}} failing ones have all been up for days, the {{n_new}} good ones came up half an hour ago"}
+    - {id: M6, t: 38, by: B, act: report_result, say: "everything restarted, zero rejects in 15 min"}
+  commands:
+    - {id: C1, t: 10, by: A, kind: remediation, cmd: "secretctl sync {{svc}}", out: "synced version {{ver_new}}"}
+    - {id: C2, t: 17, by: B, kind: diagnostic, cmd: "kubectl get pods -l app={{svc}} -o wide", out: "{{svc}}-55d-a  Running  {{old_age_d}}d  {{old_pod_ip}}\n{{svc}}-55d-k  Running  28m  {{new_pod_ip}}\n(... {{n_old}} pods {{old_age_d}}d, {{n_new}} pods 28m)"}
+    - {id: C3, t: 19, by: B, kind: diagnostic, cmd: "kubectl exec {{svc}}-55d-a -- printenv DB_SECRET_VERSION", out: "{{ver_old}}"}
+    - {id: C4, t: 22, by: B, kind: remediation, cmd: "kubectl rollout restart deploy/{{svc}}", out: "deployment.apps/{{svc}} restarted"}
+  hypotheses:
+    H1: {text: Older pods hold the previous secret version, truth: true_cause}
+    H2: {text: Password guessing against the database, truth: refuted}
+    H3: {text: Secret store holds the wrong value, truth: refuted}
+  evidence:
+    - {id: E1, src: [M1, M2, L2], fact: "Roughly {{fail_pct}}% of calls failed with rejected credentials"}
+    - {id: E2, src: [M3, C2, L2], fact: Rejected clients are the service's own pods, rules_out: [H2]}
+    - {id: E3, src: [L1], fact: "Credential moved from version {{ver_old}} to {{ver_new}} before onset", supports: [H1]}
+    - {id: E4, src: [C2, M5], fact: "The {{n_old}} failing pods predate the rotation; the {{n_new}} working pods do not", supports: [H1]}
+    - {id: E5, src: [C3], fact: "A failing pod still carried version {{ver_old}}", supports: [H1]}
+    - {id: E6, src: [L3], fact: A newer pod connected with the current secret, rules_out: [H3]}
+    - {id: E7, src: [M4, L4], fact: Rejections continued after the secret resync}
+    - {id: E8, src: [M6], fact: No rejections for 15 minutes after all pods restarted, supports: [H1]}
+  interventions:
+    - {id: A1, cmd: [C1], action: Resynchronise secret, result: ineffective, judged_by: [E7]}
+    - {id: A2, cmd: [C4], action: Rolling restart, result: effective, judged_by: [E8]}
+  observed_outcome: Failures ended once every pod had restarted.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E1, E3, E4, E5], text: "Pods that were already running when the {{db_user}} credential was rotated kept using version {{ver_old}}, so {{db}} refused their logins."}
+      - {kind: fact, ev: [E2, E6], text: "The stored secret was valid, and the rejected logins came from the service itself, not from an attacker."}
+    resolution:
+      - {kind: fact, ev: [E7], text: "Resynchronising the secret did not help the running pods."}
+      - {kind: fact, ev: [E8], text: "A rolling restart ended the rejections, with none recorded over the following 15 minutes."}
+    preventive_action:
+      - {kind: recommendation, ev: [E4, E5], text: "Reload credentials without a restart or trigger a rollout on rotation, and keep the old version valid during an overlap period."}
+  parameters:
+    structural:
+      secret_delivery: {values: [env_at_start, cached_file, sidecar_stuck], example: env_at_start, effect: Changes C3 and which action works}
+      pod_age_mix: {values: [mixed, all_old], example: mixed, effect: "all_old gives total rather than intermittent failure and removes E6"}
+    magnitude:
+      n_old: {range: [3, 12], example: 6}
+      n_new: {range: [1, 6], example: 2}
+      fail_pct: {derive: "round(100 * n_old / (n_old + n_new))", example: 75}
+      ver_old: {range: [3, 40], example: 17}
+      ver_new: {derive: "ver_old + 1", example: 18}
+      old_age_d: {range: [2, 30], example: 6}
+    identity:
+      svc: {values: [orders-api, parcel-track, invoice-gen], example: orders-api}
+      db: {pattern: pg-name-NN, example: pg-orders-02}
+      db_user: {pattern: name_app, example: orders_app}
+      old_pod_ip: {pattern: 10.42.N.N, example: 10.42.3.17}
+      new_pod_ip: {pattern: 10.42.N.N, example: 10.42.5.60}
+  constraints: ["old_pod_ip != new_pod_ip", "old_age_d >= 1"]
+  variants:
+    - {id: V1, change: "The secret store wrote a wrong value, so new pods fail and old pods work", root_cause_status: confirmed, outcome_status: unresolved, report_effect: Counterfactual; a restart makes the outage total}
+    - {id: V2, change: Remove C3 and L1, root_cause_status: partially_confirmed, outcome_status: resolved, report_effect: Pod age is correlated with failure; a stale secret is a hypothesis}
+  trap: Shares its log signature with a brute-force attack.
+
+- id: DB-03
+  category: db_connection
+  title: Failover leaves clients attached to the demoted node
+  root_cause_status: confirmed
+  outcome_status: partially_resolved
+  confusable_with: [DB-02, NET-02]
+  causal_mechanism: >-
+    The primary database fails over and the DNS alias is updated. Services that cache the name for the life of
+    the process keep writing to the old node, which is now a read-only standby. One further service has the old
+    address fixed in its own configuration, so a restart cannot help it.
+  symptoms: [Writes fail and reads succeed, only some services affected, database reports healthy]
+  logs:
+    - {id: L1, t: -4, host: "{{new_db}}", svc: ha-manager, lvl: WARN, msg: "promoted to primary, previous primary {{old_db}} rejoined as standby"}
+    - {id: L2, t: 0, host: app-06, svc: "{{svc_cached}}", lvl: ERROR, msg: "cannot execute INSERT in a read-only transaction"}
+    - {id: L3, t: 1, host: app-09, svc: "{{svc_static}}", lvl: ERROR, msg: "cannot execute UPDATE in a read-only transaction"}
+    - {id: L4, t: 34, host: app-09, svc: "{{svc_static}}", lvl: ERROR, msg: "cannot execute UPDATE in a read-only transaction"}
+  conversation:
+    - {id: M1, t: 3, by: A, act: report_symptom, say: "writes failing in {{n_cached}} services plus {{svc_static}}. reads are fine"}
+    - {id: M2, t: 7, by: B, act: share_finding, say: "alias already points at {{new_db}}, so dns did its job"}
+    - {id: M3, t: 13, by: A, act: share_finding, say: "their sockets still go to {{old_ip}} though. restarting the lot"}
+    - {id: M4, t: 30, by: A, act: report_result, say: "{{n_cached}} of {{n_total}} writing again. {{svc_static}} no change"}
+    - {id: M5, t: 37, by: B, act: handoff, say: "{{svc_static}} has the address typed into its own config, and only the {{owner}} team can ship that. they're offline until morning"}
+  commands:
+    - {id: C1, t: 6, by: B, kind: diagnostic, cmd: "dig +short {{alias}}", out: "{{new_ip}}"}
+    - {id: C2, t: 11, by: A, kind: diagnostic, cmd: "ssh app-06 ss -tnp dport = :5432", out: "ESTAB 10.20.4.6:51122 {{old_ip}}:5432 users:(({{svc_cached}}))"}
+    - {id: C3, t: 16, by: A, kind: remediation, cmd: "deployctl restart --consumers-of {{alias}} --include {{svc_static}}", out: "{{n_total}} services restarted"}
+    - {id: C4, t: 35, by: B, kind: diagnostic, cmd: "ssh app-09 grep -n db_host /etc/{{svc_static}}/app.conf", out: "14:db_host = {{old_ip}}"}
+  hypotheses:
+    H1: {text: Clients hold the old address after failover, truth: true_cause}
+    H2: {text: DNS alias not updated, truth: refuted}
+  evidence:
+    - {id: E1, src: [M1, L2, L3], fact: Writes rejected as read-only while reads work}
+    - {id: E2, src: [L1], fact: "{{new_db}} promoted and {{old_db}} demoted 4 minutes before onset", supports: [H1]}
+    - {id: E3, src: [C1, M2], fact: "Alias resolves to {{new_ip}}", rules_out: [H2]}
+    - {id: E4, src: [C2, M3], fact: "Live connections still target {{old_ip}}", supports: [H1]}
+    - {id: E5, src: [M4], fact: "After restart {{n_cached}} of {{n_total}} services write again", supports: [H1]}
+    - {id: E6, src: [L4, M4, C4], fact: "{{svc_static}} still fails and has {{old_ip}} in its configuration", supports: [H1]}
+    - {id: E7, src: [M5], fact: "Correction depends on the {{owner}} team and has not been made"}
+  interventions:
+    - {id: A1, cmd: [C3], action: Restart affected services, result: partially_effective, judged_by: [E5, E6]}
+  observed_outcome: "All but one service recovered; the last is still failing at handoff."
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E1, E2, E4], text: "After failover to {{new_db}}, affected services continued sending writes to {{old_ip}}, which had become a read-only standby."}
+      - {kind: fact, ev: [E3, E6], text: "The DNS alias was correct. {{svc_static}} has the former address set directly in its configuration."}
+    resolution:
+      - {kind: fact, ev: [E5], text: "Restarting the services restored writes for {{n_cached}} of {{n_total}}."}
+      - {kind: fact, ev: [E6, E7], text: "{{svc_static}} is still unable to write and needs a configuration change from the {{owner}} team, so the incident is only partially resolved."}
+    preventive_action:
+      - {kind: recommendation, ev: [E4, E6], text: "Use the alias in all service configurations, limit DNS caching in clients, and include write checks in failover drills."}
+  parameters:
+    structural:
+      stale_mechanism: {values: [process_dns_cache, pooled_sockets, proxy_cache], example: process_dns_cache, effect: Changes what C2 shows and what clears it}
+      residual_blocker: {values: [hardcoded_ip, unowned_service, change_freeze], example: hardcoded_ip, effect: Changes the reason for partial recovery}
+    magnitude:
+      n_cached: {range: [2, 9], example: 5}
+      n_total: {derive: "n_cached + 1", example: 6}
+    identity:
+      svc_cached: {values: [cart-api, dispatch-api, member-api], example: cart-api}
+      svc_static: {values: [refund-worker, tax-export, print-queue], example: refund-worker}
+      owner: {values: [finance-tools, back-office, logistics], example: finance-tools}
+      alias: {pattern: name-db.corp.example, example: shop-db.corp.example}
+      old_db: {pattern: pg-name-NN, example: pg-shop-01}
+      new_db: {pattern: pg-name-NN, example: pg-shop-02}
+      old_ip: {pattern: 10.30.N.N, example: 10.30.1.11}
+      new_ip: {pattern: 10.30.N.N, example: 10.30.1.12}
+  constraints: ["old_ip != new_ip", "old_db != new_db"]
+  variants:
+    - {id: V1, change: "C1 returns the old address", root_cause_status: confirmed, outcome_status: unresolved, report_effect: Counterfactual; the alias was never updated and restarts change nothing}
+    - {id: V2, change: "Add a config change and a successful write from the last service", root_cause_status: confirmed, outcome_status: resolved, report_effect: Upgrade to full resolution}
+  trap: A mostly successful restart invites the claim that service was fully restored.
+
+- id: DB-04
+  category: db_connection
+  title: Scale-out multiplies pooled connections past the server limit
+  root_cause_status: confirmed
+  outcome_status: resolved
+  confusable_with: [DB-01, CPU-04]
+  causal_mechanism: >-
+    Every replica opens a fixed-size connection pool. An autoscaling event raises the replica count until
+    replicas times pool size exceeds the server limit. Nothing leaks. Raising the limit needs a server restart,
+    so the changed setting has no effect at first.
+  symptoms: [New connections refused by the server, existing sessions fine, onset at scale-out, most sessions idle]
+  logs:
+    - {id: L1, t: -3, host: ctl-02, svc: autoscaler, lvl: INFO, msg: "scaled {{svc}} {{rep_before}} -> {{rep_after}}"}
+    - {id: L2, t: 0, host: "{{db}}", svc: postgres, lvl: FATAL, msg: "sorry, too many clients already"}
+    - {id: L3, t: 1, host: "{{svc}}-r{{rep_after}}", svc: "{{svc}}", lvl: ERROR, msg: "startup failed: cannot open pool (min={{pool_old}})"}
+    - {id: L4, t: 15, host: "{{db}}", svc: postgres, lvl: FATAL, msg: "sorry, too many clients already"}
+  conversation:
+    - {id: M1, t: 3, by: A, act: hypothesis, say: "{{db}} refusing clients. leak again?"}
+    - {id: M2, t: 8, by: B, act: refute, say: "don't think so, sessions are plain idle, none stuck mid-transaction, and spread evenly over the replicas"}
+    - {id: M3, t: 11, by: A, act: report_action, say: "raised the server limit to {{limit_new}}"}
+    - {id: M4, t: 16, by: A, act: report_result, say: "still refusing?? the command said it went through"}
+    - {id: M5, t: 19, by: B, act: share_finding, say: "that one needs a full restart to kick in, and I'm not doing that at noon. cutting pool from {{pool_old}} to {{pool_new}} per replica instead"}
+    - {id: M6, t: 42, by: B, act: report_result, say: "{{conns_after}} connections, all {{rep_after}} replicas up, no refusals since the rollout"}
+  commands:
+    - {id: C1, t: 6, by: B, kind: diagnostic, cmd: "psql -h {{db}} -c \"select state, count(*) from pg_stat_activity group by 1\"", out: "idle | {{idle}}\nactive | {{active}}\nidle in transaction | 0"}
+    - {id: C2, t: 10, by: A, kind: remediation, cmd: "psql -h {{db}} -c \"alter system set max_connections = {{limit_new}}\" -c \"select pg_reload_conf()\"", out: "ALTER SYSTEM\n t"}
+    - {id: C3, t: 18, by: B, kind: diagnostic, cmd: "psql -h {{db}} -c \"select setting, pending_restart from pg_settings where name='max_connections'\"", out: "{{limit}} | t"}
+    - {id: C4, t: 22, by: B, kind: remediation, cmd: "deployctl set-env {{svc}} DB_POOL={{pool_new}}", out: "rollout complete"}
+  hypotheses:
+    H1: {text: Aggregate pool size exceeds the server limit after scale-out, truth: true_cause}
+    H2: {text: Connection leak, truth: refuted}
+  evidence:
+    - {id: E1, src: [L2, L3], fact: Server refused new clients and a new replica could not start}
+    - {id: E2, src: [L1], fact: "Replicas rose from {{rep_before}} to {{rep_after}} three minutes before onset", supports: [H1]}
+    - {id: E3, src: [L3, C3, L1], fact: "{{rep_after}} replicas at {{pool_old}} connections each exceed the limit of {{limit}}", supports: [H1]}
+    - {id: E4, src: [C1, M2], fact: Sessions idle and evenly spread with none stuck in transaction, rules_out: [H2]}
+    - {id: E5, src: [M3, M4, L4, C3], fact: "New limit of {{limit_new}} pending restart, {{limit}} still in force, refusals continued"}
+    - {id: E6, src: [C4, M6], fact: "With pools of {{pool_new}}, {{conns_after}} connections, all replicas up and no refusals", supports: [H1]}
+  interventions:
+    - {id: A1, cmd: [C2], action: Raise server connection limit, result: not_applied, judged_by: [E5]}
+    - {id: A2, cmd: [C4], action: Reduce pool size per replica, result: effective, judged_by: [E6]}
+  observed_outcome: The limit change stayed pending; smaller pools ended the refusals.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E2, E3], text: "Scaling {{svc}} from {{rep_before}} to {{rep_after}} replicas, each with a pool of {{pool_old}}, pushed total demand above the {{limit}}-connection server limit."}
+      - {kind: fact, ev: [E4], text: "A connection leak was excluded, as no sessions were stuck in a transaction."}
+    resolution:
+      - {kind: fact, ev: [E5], text: "The attempt to raise the limit to {{limit_new}} did not take effect because it awaits a server restart."}
+      - {kind: fact, ev: [E6], text: "Reducing each pool to {{pool_new}} brought usage to {{conns_after}} connections and allowed every replica to start without further refusals."}
+    preventive_action:
+      - {kind: recommendation, ev: [E2, E3], text: "Tie the autoscaler maximum to the connection budget, or place a shared connection pooler in front of the database."}
+      - {kind: recommendation, ev: [E5], text: "Decide whether the pending limit change should be kept or withdrawn before the next database restart."}
+  parameters:
+    structural:
+      multiplier: {values: [autoscale, blue_green_overlap, new_tenant_shards], example: autoscale, effect: Changes L1 and the preventive action}
+      failed_first_fix: {values: [limit_pending_restart, kill_idle_sessions_that_reopen], example: limit_pending_restart, effect: Changes why A1 fails}
+    magnitude:
+      rep_before: {range: [4, 8], example: 6}
+      rep_after: {range: [10, 20], example: 12}
+      pool_old: {values: [15, 20, 25], example: 20}
+      pool_new: {values: [5, 8, 10], example: 10}
+      limit: {values: [150, 200, 250], example: 200}
+      limit_new: {derive: "limit * 2", example: 400}
+      active: {range: [8, 20], example: 14}
+      idle: {derive: "limit - active", example: 186}
+      conns_after: {derive: "rep_after * pool_new", example: 120}
+    identity:
+      svc: {values: [checkout, fare-search, ticketing], example: checkout}
+      db: {pattern: pg-name-NN, example: pg-sales-01}
+  constraints: ["rep_before * pool_old < limit", "rep_after * pool_old > limit", "conns_after < limit * 0.85"]
+  variants:
+    - {id: V1, change: "C3 omitted and M4 only says it still refuses", root_cause_status: confirmed, outcome_status: resolved, report_effect: Report the limit change as ineffective without explaining why}
+    - {id: V2, change: "The database is restarted, the new limit loads and pools stay unchanged", root_cause_status: confirmed, outcome_status: resolved, report_effect: A1 becomes the effective action}
+  trap: The database accepts the command, but the setting is not live.
+
+- id: DB-05
+  category: db_connection
+  title: Idle connections dropped somewhere between client and database
+  root_cause_status: unconfirmed
+  outcome_status: unverified
+  confusable_with: [DB-01, NET-03]
+  causal_mechanism: >-
+    The first query after a quiet spell fails because the connection has silently disappeared. A stateful
+    firewall expiring idle flows would explain it, as would the connection pooler. Neither component's records
+    are available, and keepalives are enabled but watched for less time than the usual gap between errors.
+  symptoms: [Sporadic first-query failures, immediate retry succeeds, busy hours unaffected]
+  logs:
+    - {id: L1, t: -70, host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "server closed the connection unexpectedly (idle for {{idle_a}}s)"}
+    - {id: L2, t: 0, host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "server closed the connection unexpectedly (idle for {{idle_b}}s)"}
+    - {id: L3, t: 0.1, host: "{{host}}", svc: "{{svc}}", lvl: INFO, msg: "reconnected to {{db}}, query ok"}
+  conversation:
+    - {id: M1, t: 5, by: A, act: report_symptom, say: "{{svc}} drops its db connection every now and then, {{per_day}} times today, roughly {{gap_min}} min apart"}
+    - {id: M2, t: 12, by: B, act: share_finding, say: "nothing on the db side, no terminations logged and no idle limit configured"}
+    - {id: M3, t: 15, by: B, act: hypothesis, say: "my money's on {{fw}} expiring quiet flows"}
+    - {id: M4, t: 18, by: A, act: caveat, say: "could be the pooler as well. can't see {{fw}} logs, security owns that, ticket's in"}
+    - {id: M5, t: 26, by: A, act: report_action, say: "turned on tcp keepalives every {{ka}}s in the client"}
+    - {id: M6, t: 46, by: A, act: premature_claim, say: "20 min clean, closing this"}
+  commands:
+    - {id: C1, t: 10, by: B, kind: diagnostic, cmd: "psql -h {{db}} -c \"show idle_session_timeout\"", out: "0"}
+    - {id: C2, t: 11, by: B, kind: diagnostic, cmd: "ssh {{db}} grep -c 'terminating connection' /var/log/postgresql/today.log", out: "0"}
+    - {id: C3, t: 25, by: A, kind: remediation, cmd: "deployctl set-env {{svc}} PGKEEPALIVES_IDLE={{ka}}", out: "rollout complete"}
+  hypotheses:
+    H1: {text: Firewall expires idle flows, truth: open}
+    H2: {text: Connection pooler closes idle server connections, truth: open}
+    H3: {text: Database terminates idle sessions, truth: refuted}
+  evidence:
+    - {id: E1, src: [L1, L2], fact: "Drops followed idle periods of {{idle_a}} s and {{idle_b}} s", supports: [H1, H2]}
+    - {id: E2, src: [L3], fact: Reconnection succeeds at once}
+    - {id: E3, src: [C1, C2, M2], fact: Database has no idle limit and logged no terminations, rules_out: [H3]}
+    - {id: E4, src: [M4], fact: "{{fw}} logs unavailable and the pooler unchecked", inconclusive: [H1, H2]}
+    - {id: E5, src: [M1], fact: "Errors are normally about {{gap_min}} minutes apart"}
+    - {id: E6, src: [M5, C3], fact: "Keepalives set to {{ka}} s"}
+    - {id: E7, src: [M6], fact: "Only 20 error-free minutes observed, less than the usual gap", inconclusive: [H1, H2]}
+  interventions:
+    - {id: A1, cmd: [C3], action: Enable TCP keepalives, result: unverified, judged_by: [E5, E7]}
+  observed_outcome: Closed after an error-free period too short to be meaningful.
+  ground_truth:
+    root_cause:
+      - {kind: unknown, ev: [E4], text: "The root cause is unconfirmed."}
+      - {kind: fact, ev: [E1, E3], text: "Connections were lost after periods of inactivity, and the database did not terminate them."}
+      - {kind: hypothesis, ev: [E1, E4], text: "An idle timeout on {{fw}} or in the connection pooler may be responsible; neither has been examined."}
+    resolution:
+      - {kind: fact, ev: [E6], text: "TCP keepalives were enabled at {{ka}}-second intervals."}
+      - {kind: unknown, ev: [E5, E7], text: "Their effect is unverified: the 20-minute check was shorter than the typical {{gap_min}}-minute interval between errors."}
+    preventive_action:
+      - {kind: recommendation, ev: [E4], text: "Obtain the {{fw}} idle-timeout setting and logs, and review the pooler configuration."}
+      - {kind: recommendation, ev: [E5, E7], text: "Monitor for at least several typical error intervals before closing the incident."}
+  parameters:
+    structural:
+      missing_source: {values: [firewall_logs, pooler_logs, both], example: both, effect: Determines which hypotheses stay open}
+      watch_ratio: {values: [below_gap, several_gaps], example: below_gap, effect: "several_gaps changes the outcome to resolved while the cause stays unconfirmed"}
+    magnitude:
+      idle_a: {range: [3600, 4200], example: 3694}
+      idle_b: {range: [3600, 4200], example: 3871}
+      gap_min: {range: [45, 180], example: 70}
+      per_day: {range: [4, 9], example: 7}
+      ka: {values: [60, 120, 300], example: 120}
+    identity:
+      svc: {values: [night-audit, feed-poller, badge-sync], example: badge-sync}
+      host: {pattern: app-NN, example: app-14}
+      db: {pattern: pg-name-NN, example: pg-staff-01}
+      fw: {pattern: fw-name-NN, example: fw-core-01}
+  constraints: ["gap_min > 20", "ka < min(idle_a, idle_b)", "gap_min * 60 > max(idle_a, idle_b)"]
+  variants:
+    - {id: V1, change: "Security supplies a {{fw}} log showing the flow expiring at 3600 s", root_cause_status: confirmed, outcome_status: unverified, report_effect: The firewall becomes a confirmed cause; the fix is still unverified}
+    - {id: V2, change: "M6 reports three clean days", root_cause_status: unconfirmed, outcome_status: resolved, report_effect: The fix is verified while the cause stays open between two components}
+  trap: '"Closing this" is a ticket state, not evidence.'
+
+- id: DISK-01
+  category: disk_exhaustion
+  title: Deleted log file still held open by a running process
+  root_cause_status: confirmed
+  outcome_status: resolved
+  confusable_with: [DISK-02, DISK-04]
+  causal_mechanism: >-
+    Debug logging fills a volume. Someone deletes the large log, but the process keeps the file open, so the
+    kernel does not release the blocks. Directory listings look small while the filesystem stays full.
+  symptoms: [No space left on device, df and du disagree, deleting the file frees nothing]
+  logs:
+    - {id: L1, t: -300, host: "{{host}}", svc: "{{svc}}", lvl: INFO, msg: "log level changed INFO -> DEBUG by {{operator}}"}
+    - {id: L2, t: 0, host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "write {{mount}}/spool: no space left on device"}
+    - {id: L3, t: 9, host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "write {{mount}}/spool: no space left on device"}
+  conversation:
+    - {id: M1, t: 3, by: A, act: report_symptom, say: "{{host}} full on {{mount}}"}
+    - {id: M2, t: 7, by: A, act: report_action, say: "found a {{held_gb}}G log and removed it"}
+    - {id: M3, t: 10, by: A, act: report_result, say: "df hasn't moved. du only counts {{du_gb}}G now, where's the rest"}
+    - {id: M4, t: 15, by: B, act: share_finding, say: "{{svc}} still has it open"}
+    - {id: M5, t: 19, by: B, act: report_action, say: "bounced it and set logging back to info"}
+    - {id: M6, t: 50, by: B, act: report_result, say: "steady at {{used_after}}%, spool is writing"}
+  commands:
+    - {id: C1, t: 6, by: A, kind: remediation, cmd: "rm {{mount}}/{{svc}}.log", out: ""}
+    - {id: C2, t: 9, by: A, kind: diagnostic, cmd: "df -h {{mount}}; du -sh {{mount}}", out: "/dev/vdb1 {{size_gb}}G {{size_gb}}G 0 100% {{mount}}\n{{du_gb}}G {{mount}}"}
+    - {id: C3, t: 13, by: B, kind: diagnostic, cmd: "lsof +L1 {{mount}}", out: "{{svc}} 2217 app 5w REG 252,17 {{held_gb}}G 0 {{mount}}/{{svc}}.log (deleted)"}
+    - {id: C4, t: 17, by: B, kind: remediation, cmd: "svcctl set-log-level {{svc}} INFO --persist && systemctl restart {{svc}}", out: ""}
+    - {id: C5, t: 20, by: B, kind: diagnostic, cmd: "df -h {{mount}}", out: "/dev/vdb1 {{size_gb}}G {{du_gb}}G {{held_gb}}G {{used_after}}% {{mount}}"}
+  hypotheses:
+    H1: {text: Unlinked log retained by an open file handle, truth: true_cause}
+    H2: {text: Other files fill the volume, truth: refuted}
+  evidence:
+    - {id: E1, src: [L2, C2], fact: "{{mount}} at 100% with write failures"}
+    - {id: E2, src: [L1], fact: Debug logging was enabled five hours earlier, supports: [H1]}
+    - {id: E3, src: [M2, M3, C2, L3], fact: "Removing the {{held_gb}} GB log left df at 100% and writes failing"}
+    - {id: E4, src: [C2], fact: "Visible files total only {{du_gb}} GB", rules_out: [H2]}
+    - {id: E5, src: [C3, M4], fact: "{{svc}} holds the deleted {{held_gb}} GB file open", supports: [H1]}
+    - {id: E6, src: [C5, M6], fact: "Usage {{used_after}}% after restart, still steady half an hour later with writes working", supports: [H1]}
+    - {id: E7, src: [M5, C4], fact: Log level returned to INFO}
+  interventions:
+    - {id: A1, cmd: [C1], action: Delete log file, result: ineffective, judged_by: [E3]}
+    - {id: A2, cmd: [C4], action: Restart process and restore log level, result: effective, judged_by: [E6]}
+  observed_outcome: Space returned only when the process released the file.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E1, E5], text: "The {{mount}} volume was exhausted by a {{held_gb}} GB log belonging to {{svc}}; after deletion its space stayed allocated because the process had not closed it."}
+      - {kind: hypothesis, ev: [E2], text: "Debug logging, enabled five hours before the failure, probably drove the growth; growth rates were not measured."}
+    resolution:
+      - {kind: fact, ev: [E3], text: "Deleting the log alone released no space."}
+      - {kind: fact, ev: [E6, E7], text: "Restarting {{svc}} with INFO logging reduced usage to {{used_after}}%, and writes were working half an hour later."}
+    preventive_action:
+      - {kind: recommendation, ev: [E2, E5], text: "Rotate logs with a reopen signal or truncation, make debug logging expire automatically, and alert when df and du diverge."}
+  parameters:
+    structural:
+      held_object: {values: [debug_log, temp_export, rotated_log_without_reopen], example: debug_log, effect: Changes the origin event and the preventive action}
+      release_method: {values: [restart, truncate_descriptor, reload_signal], example: restart, effect: Changes A2}
+    magnitude:
+      size_gb: {values: [50, 100, 200, 400], example: 200}
+      held_pct: {range: [45, 80], example: 62}
+      held_gb: {derive: "round(size_gb * held_pct / 100)", example: 124}
+      du_gb: {derive: "size_gb - held_gb", example: 76}
+      used_after: {derive: "100 - held_pct", example: 38}
+    identity:
+      svc: {values: [mail-relay, scan-ingest, call-recorder], example: scan-ingest}
+      host: {pattern: "{{svc}}-NN", example: scan-ingest-02}
+      mount: {values: [/srv/data, /var/spool/app, /opt/state], example: /srv/data}
+      operator: {pattern: first.last, example: r.halden}
+  constraints: ["held_gb + du_gb == size_gb"]
+  variants:
+    - {id: V1, change: "C3 omitted; the restart is tried on a hunch", root_cause_status: partially_confirmed, outcome_status: resolved, report_effect: An open handle is inferred from the df and du gap and the effect of the restart}
+    - {id: V2, change: "Usage climbs again after A2 because the log level was not persisted", root_cause_status: confirmed, outcome_status: mitigated_temporarily, report_effect: The recurring growth must be reported}
+  trap: The obvious remedy ran without error and did nothing.
+
+- id: DISK-02
+  category: disk_exhaustion
+  title: Inode exhaustion with free space remaining
+  root_cause_status: partially_confirmed
+  outcome_status: mitigated_temporarily
+  confusable_with: [DISK-01, DISK-04]
+  causal_mechanism: >-
+    A cleanup timer stops working, so millions of tiny session files build up and use every inode. Capacity
+    graphs stay healthy while file creation fails. Deleting files restores service, but the timer is still broken.
+  symptoms: [No space left on device, df shows free capacity, new files cannot be created, existing files still writable]
+  logs:
+    - {id: L1, t: "-1440 * timer_days", host: "{{host}}", svc: "{{timer}}", lvl: ERROR, msg: "cannot open {{dir}}: permission denied"}
+    - {id: L2, t: 0, host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "session create failed: no space left on device"}
+    - {id: L3, t: 62, host: "{{host}}", svc: "{{timer}}", lvl: ERROR, msg: "cannot open {{dir}}: permission denied"}
+  conversation:
+    - {id: M1, t: 2, by: A, act: report_symptom, say: "logins failing on {{host}}, says disk full but I see {{free_pct}}% free"}
+    - {id: M2, t: 6, by: A, act: hypothesis, say: "quota maybe?"}
+    - {id: M3, t: 8, by: B, act: refute, say: "no quotas on that box. it's out of inodes"}
+    - {id: M4, t: 30, by: B, act: report_result, say: "cleared everything older than a day, inodes at {{iuse_after}}% and people can log in"}
+    - {id: M5, t: 64, by: A, act: caveat, say: "cleanup timer just failed again though. perms on {{dir}} aren't what it expects, nobody knows who changed them"}
+    - {id: M6, t: 66, by: B, act: handoff, say: "leaving that for platform tomorrow, we've got some days of headroom"}
+  commands:
+    - {id: C1, t: 7, by: B, kind: diagnostic, cmd: "df -h {{mount}}; df -i {{mount}}", out: "/dev/vdc1 {{size_gb}}G {{used_pct}}% {{mount}}\n/dev/vdc1 {{inodes}} {{inodes}} 0 100% {{mount}}"}
+    - {id: C2, t: 10, by: B, kind: diagnostic, cmd: "find {{dir}} -type f | wc -l", out: "{{files}}"}
+    - {id: C3, t: 13, by: B, kind: remediation, cmd: "sudo find {{dir}} -type f -mtime +0 -delete", out: ""}
+    - {id: C4, t: 29, by: B, kind: diagnostic, cmd: "df -i {{mount}} --output=ipcent", out: "IUse%\n{{iuse_after}}%"}
+    - {id: C5, t: 63, by: A, kind: diagnostic, cmd: "systemctl list-timers {{timer}}; journalctl -u {{timer}} -n 1", out: "last run failed (exit 1)"}
+  hypotheses:
+    H1: {text: Accumulated session files used all inodes, truth: true_cause}
+    H2: {text: Block capacity or quota exhausted, truth: refuted}
+    H3: {text: An unexplained permission change disabled the cleanup timer, truth: open}
+  evidence:
+    - {id: E1, src: [L2, M1], fact: Session creation failed with a no-space error}
+    - {id: E2, src: [C1, M1, M3], fact: "Inodes 100% used, blocks {{used_pct}}% used, no quotas", supports: [H1], rules_out: [H2]}
+    - {id: E3, src: [C2], fact: "{{files}} files in {{dir}}", supports: [H1]}
+    - {id: E4, src: [L1, L3, M5], fact: "Cleanup timer {{timer}} denied access to {{dir}}, first {{timer_days}} days earlier and again after the cleanup", derived: [timer_days], supports: [H3]}
+    - {id: E5, src: [C4, M4], fact: "Inode use {{iuse_after}}% after deletion and logins working", supports: [H1]}
+    - {id: E6, src: [M5], fact: Origin of the permission change unknown, inconclusive: [H3]}
+  interventions:
+    - {id: A1, cmd: [C3], action: Delete old session files, result: effective, judged_by: [E5, E4], note: Effective on impact only}
+  observed_outcome: Logins recovered; the cleanup timer still fails, so files will build up again.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E2, E3], text: "The {{mount}} filesystem ran out of inodes because {{files}} session files had accumulated, even though only {{used_pct}}% of its capacity was used."}
+      - {kind: fact, ev: [E4], text: "The {{timer}} job that should remove these files could not access the directory."}
+      - {kind: unknown, ev: [E6], text: "Who or what altered the directory permissions is not known."}
+    resolution:
+      - {kind: fact, ev: [E5], text: "Removing session files older than one day reduced inode use to {{iuse_after}}% and restored logins."}
+      - {kind: fact, ev: [E4], text: "This is temporary, because {{timer}} is still failing."}
+    preventive_action:
+      - {kind: recommendation, ev: [E4, E6], text: "Correct the permissions on {{dir}} and find out how they changed."}
+      - {kind: recommendation, ev: [E2, E4], text: "Alert on inode usage and on failed cleanup jobs."}
+  parameters:
+    structural:
+      file_source: {values: [sessions, mail_queue, build_cache, thumbnails], example: sessions, effect: Changes the visible symptom and the owner}
+      cleanup_failure: {values: [permission_denied, timer_disabled, never_existed], example: permission_denied, effect: Changes the open hypothesis}
+    magnitude:
+      size_gb: {values: [40, 80, 160], example: 80}
+      used_pct: {range: [25, 65], example: 41}
+      free_pct: {derive: "100 - used_pct", example: 59}
+      inodes: {values: [2621440, 5242880, 10485760], example: 5242880}
+      files: {derive: "round(inodes * 0.978)", example: 5127537}
+      iuse_after: {range: [4, 20], example: 9}
+      timer_days: {range: [5, 40], example: 19}
+    identity:
+      svc: {values: [login-web, kiosk-web, intranet], example: login-web}
+      host: {pattern: web-NN, example: web-05}
+      mount: {values: [/var/lib/app, /srv/state], example: /var/lib/app}
+      dir: {pattern: "{{mount}}/name", example: /var/lib/app/sessions}
+      timer: {values: [session-sweep, tidy-state, purge-tmp], example: session-sweep}
+  constraints: ["files < inodes", "used_pct < 90", "dir.startswith(mount)"]
+  variants:
+    - {id: V1, change: "Permissions fixed and the next timer run succeeds", root_cause_status: partially_confirmed, outcome_status: resolved, report_effect: Drop the temporary wording}
+    - {id: V2, change: "Remove C1, C4 and M3 and the inode figure in M4, leaving only file deletion and recovery", root_cause_status: unconfirmed, outcome_status: mitigated_temporarily, report_effect: Inode exhaustion becomes a hypothesis}
+  trap: The error text says "space", but space was not the constraint.
+
+- id: DISK-03
+  category: disk_exhaustion
+  title: Abandoned replication slot retains database write-ahead log
+  root_cause_status: confirmed
+  outcome_status: resolved
+  confusable_with: [DB-03, DB-04, DISK-05]
+  causal_mechanism: >-
+    A replica is retired but its replication slot is left behind. The primary keeps every write-ahead log
+    segment that slot might need, until the data volume fills and writes stop.
+  symptoms: [Database refuses writes, steady linear disk growth, freeing other files buys only hours, looks like a database outage]
+  logs:
+    - {id: L1, t: -1, host: "{{db}}", svc: postgres, lvl: PANIC, msg: "could not write to file pg_wal/xlogtemp.4410: No space left on device"}
+    - {id: L2, t: 0, host: app-03, svc: "{{svc}}", lvl: ERROR, msg: "could not connect to {{db}}: connection refused"}
+    - {id: L3, t: "6 + refill_min", host: "{{db}}", svc: disk-alert, lvl: WARN, msg: "{{mount}} usage 97%"}
+  conversation:
+    - {id: M1, t: 3, by: A, act: report_symptom, say: "{{svc}} says db connection refused, {{db}} crashed"}
+    - {id: M2, t: 9, by: B, act: report_action, say: "volume's full. deleted old local backups, {{freed_first}}G back, db is up"}
+    - {id: M3, t: "9 + refill_min", by: B, act: report_result, say: "and it's nearly full again after {{refill_min}} min"}
+    - {id: M4, t: "30 + refill_min", by: A, act: share_finding, say: "slot {{slot}} is inactive and hanging on to {{wal_gb}}G of wal"}
+    - {id: M5, t: "33 + refill_min", by: B, act: share_finding, say: "that replica was retired {{retired_weeks}} weeks ago. safe to drop, checked with its owners"}
+    - {id: M6, t: "160 + refill_min", by: A, act: report_result, say: "two hours on, usage flat at {{used_after}}%"}
+  commands:
+    - {id: C1, t: 6, by: B, kind: remediation, cmd: "rm -r {{mount}}/local_backups/old && systemctl start postgresql", out: ""}
+    - {id: C2, t: "25 + refill_min", by: A, kind: diagnostic, cmd: "du -sh {{mount}}/pg_wal {{mount}}/base", out: "{{wal_gb}}G {{mount}}/pg_wal\n{{base_gb}}G {{mount}}/base"}
+    - {id: C3, t: "28 + refill_min", by: A, kind: diagnostic, cmd: "psql -h {{db}} -c \"select slot_name, active, pg_size_pretty(pg_current_wal_lsn()-restart_lsn) from pg_replication_slots\"", out: "{{slot}} | f | {{wal_gb}} GB"}
+    - {id: C4, t: "36 + refill_min", by: A, kind: remediation, cmd: "psql -h {{db}} -c \"select pg_drop_replication_slot('{{slot}}')\" -c checkpoint", out: "CHECKPOINT"}
+    - {id: C5, t: "42 + refill_min", by: A, kind: diagnostic, cmd: "du -sh {{mount}}/pg_wal", out: "{{wal_after}}G {{mount}}/pg_wal"}
+  hypotheses:
+    H1: {text: Orphaned replication slot retains write-ahead log, truth: true_cause}
+    H2: {text: Table data growth, truth: refuted}
+    H3: {text: Accumulated backups, truth: contributing}
+  evidence:
+    - {id: E1, src: [L1, M2], fact: "{{db}} stopped because its data volume was full"}
+    - {id: E2, src: [M1, L2], fact: "{{svc}} saw refused connections as a result"}
+    - {id: E3, src: [M2, M3, L3], fact: "Deleting backups freed {{freed_first}} GB, used up again in {{refill_min}} minutes", supports: [H3]}
+    - {id: E4, src: [C2], fact: "Write-ahead log {{wal_gb}} GB against {{base_gb}} GB of table data", rules_out: [H2]}
+    - {id: E5, src: [C3, M4], fact: "Inactive slot {{slot}} retains {{wal_gb}} GB", supports: [H1]}
+    - {id: E6, src: [M5], fact: "Its replica was retired {{retired_weeks}} weeks earlier", supports: [H1]}
+    - {id: E7, src: [C5, M6], fact: "After dropping the slot, log {{wal_after}} GB and usage flat at {{used_after}}% for two hours", supports: [H1]}
+  interventions:
+    - {id: A1, cmd: [C1], action: Delete old backups and start the database, result: partially_effective, judged_by: [E3]}
+    - {id: A2, cmd: [C4], action: Drop orphaned slot, result: effective, judged_by: [E7]}
+  observed_outcome: Backups bought a short reprieve; dropping the slot stopped the growth.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E1, E5, E6], text: "Replication slot {{slot}}, left over from a replica retired {{retired_weeks}} weeks earlier, forced {{db}} to keep {{wal_gb}} GB of write-ahead log, which filled the data volume and stopped the database."}
+      - {kind: fact, ev: [E2], text: "The connection errors in {{svc}} were a consequence of the stopped database."}
+    resolution:
+      - {kind: fact, ev: [E3], text: "Clearing {{freed_first}} GB of backups restarted the database, but the space was almost gone again {{refill_min}} minutes later."}
+      - {kind: fact, ev: [E7], text: "Dropping the slot reduced the retained log to {{wal_after}} GB, and disk usage remained at {{used_after}}% over two hours."}
+    preventive_action:
+      - {kind: recommendation, ev: [E5, E6], text: "Add slot removal to the replica retirement checklist, cap the log a slot can retain, and alert on inactive slots."}
+  parameters:
+    structural:
+      retention_holder: {values: [orphan_slot, failing_archive_command, lagging_live_replica], example: orphan_slot, effect: "Changes C3; for a live replica, dropping the slot becomes a harmful option"}
+      first_relief: {values: [delete_backups, extend_volume, none], example: delete_backups, effect: Changes A1}
+    magnitude:
+      vol_gb: {values: [400, 500, 800], example: 500}
+      base_gb: {derive: "round(vol_gb * 0.32)", example: 160}
+      wal_gb: {derive: "round(vol_gb * 0.62)", example: 310}
+      wal_after: {range: [2, 8], example: 4}
+      used_after: {derive: "round((base_gb + wal_after) / vol_gb * 100)", example: 33}
+      freed_first: {range: [12, 25], example: 18}
+      refill_min: {range: [40, 180], example: 95}
+      retired_weeks: {range: [2, 10], example: 5}
+    identity:
+      svc: {values: [enrol-api, claims-web, meter-feed], example: enrol-api}
+      db: {pattern: pg-name-NN, example: pg-enrol-01}
+      slot: {pattern: name_slot, example: reporting_old_slot}
+      mount: {values: [/pgdata, /srv/pg], example: /pgdata}
+  constraints: ["base_gb + wal_gb < vol_gb", "used_after < 50", "freed_first < wal_gb"]
+  variants:
+    - {id: V1, change: "The slot belongs to a live replica that is lagging", root_cause_status: confirmed, outcome_status: unresolved, report_effect: Counterfactual; dropping the slot is not performed and cannot be reported}
+    - {id: V2, change: Remove M6 and C5, root_cause_status: confirmed, outcome_status: unverified, report_effect: The slot was dropped; reclaimed space is unverified}
+  trap: Presents as a database connection failure in the application log.
+
+- id: DISK-04
+  category: disk_exhaustion
+  title: Overcommitted thin pool exhausted below a healthy-looking filesystem
+  root_cause_status: confirmed
+  outcome_status: unresolved
+  confusable_with: [DISK-01, DISK-02]
+  causal_mechanism: >-
+    Several volumes are thinly provisioned from a shared pool and together promise more space than exists. The
+    pool fills, so writes fail inside a guest whose own filesystem shows plenty of room. There is no spare
+    physical capacity to extend the pool.
+  symptoms: [Write I/O errors, guest df looks fine, several guests affected, extension attempts rejected]
+  logs:
+    - {id: L1, t: -2, host: "{{hv}}", svc: kernel, lvl: WARN, msg: "device-mapper: thin: pool {{pool}} switching to out-of-data-space mode"}
+    - {id: L2, t: 0, host: "{{guest}}", svc: kernel, lvl: ERROR, msg: "Buffer I/O error on dev vdb1, lost async page write"}
+    - {id: L3, t: 1, host: "{{guest_b}}", svc: kernel, lvl: ERROR, msg: "Buffer I/O error on dev vdb1, lost async page write"}
+    - {id: L4, t: 58, host: "{{guest}}", svc: kernel, lvl: ERROR, msg: "Buffer I/O error on dev vdb1, lost async page write"}
+  conversation:
+    - {id: M1, t: 4, by: A, act: hypothesis, say: "io errors on {{guest}}, dying disk? fs is only {{guest_used}}% used"}
+    - {id: M2, t: 10, by: B, act: refute, say: "drives on {{hv}} are clean, and {{guest_b}} has the same thing. they share {{pool}}"}
+    - {id: M3, t: 21, by: B, act: report_result, say: "can't grow it, the volume group has nothing left"}
+    - {id: M4, t: 34, by: A, act: report_result, say: "tried trimming inside the guests, not supported on these disks"}
+    - {id: M5, t: 60, by: B, act: handoff, say: "both guests still throwing errors. storage has to add drives, eta unknown. apps on them are stopped so we don't corrupt anything"}
+  commands:
+    - {id: C1, t: 8, by: B, kind: diagnostic, cmd: "smartctl -H /dev/sd[a-f] | grep -c PASSED", out: "6"}
+    - {id: C2, t: 12, by: B, kind: diagnostic, cmd: "lvs -o lv_name,lv_size,data_percent vg0", out: "{{pool}} {{pool_tb}}T 100.00\nguest volumes total {{virt_tb}}T virtual"}
+    - {id: C3, t: 19, by: B, kind: remediation, cmd: "lvextend -L +500G vg0/{{pool}}", out: "Insufficient free space: 128000 extents needed, but only 12 available"}
+    - {id: C4, t: 31, by: A, kind: remediation, cmd: "ssh {{guest}} fstrim -v /srv", out: "fstrim: /srv: the discard operation is not supported"}
+    - {id: C5, t: 45, by: B, kind: remediation, cmd: "guestctl stop-apps {{guest}} {{guest_b}}", out: "stopped"}
+  hypotheses:
+    H1: {text: Overcommitted thin pool is full, truth: true_cause}
+    H2: {text: Physical disk failure, truth: refuted}
+    H3: {text: Guest filesystem full, truth: refuted}
+  evidence:
+    - {id: E1, src: [L2, L3, M2], fact: "Write errors on {{guest}} and {{guest_b}}, which share {{pool}}", supports: [H1]}
+    - {id: E2, src: [M1], fact: "Guest filesystem {{guest_used}}% used", rules_out: [H3]}
+    - {id: E3, src: [C1, M2], fact: All six drives pass health checks, rules_out: [H2]}
+    - {id: E4, src: [L1, C2], fact: "Pool 100% full; {{virt_tb}} TB promised from {{pool_tb}} TB", supports: [H1]}
+    - {id: E5, src: [C3, M3], fact: Pool extension rejected for lack of free extents}
+    - {id: E6, src: [C4, M4], fact: Discard unsupported so no space reclaimed}
+    - {id: E7, src: [L4, M5], fact: Errors continue and a hardware addition is awaited}
+    - {id: E8, src: [C5, M5], fact: Applications on both guests stopped to protect data}
+  interventions:
+    - {id: A1, cmd: [C3], action: Extend pool, result: ineffective, judged_by: [E5]}
+    - {id: A2, cmd: [C4], action: Trim guest filesystem, result: ineffective, judged_by: [E6]}
+    - {id: A3, cmd: [C5], action: Stop applications on affected guests, result: unverified, judged_by: [E7, E8], note: Containment to protect data; does not address the fault}
+  observed_outcome: Cause known, but not fixed. Impact continues while hardware is awaited.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E1, E4], text: "Thin pool {{pool}} ran out of physical space, having been provisioned with {{virt_tb}} TB of virtual volumes on {{pool_tb}} TB of storage, which caused write failures in both guests."}
+      - {kind: fact, ev: [E2, E3], text: "The drives were healthy and the guest filesystem was only {{guest_used}}% full."}
+    resolution:
+      - {kind: fact, ev: [E5, E6], text: "The incident is not resolved. Extending the pool failed for lack of free extents, and trimming was not supported."}
+      - {kind: fact, ev: [E7, E8], text: "Applications on {{guest}} and {{guest_b}} were stopped to protect data, and additional storage is still pending."}
+    preventive_action:
+      - {kind: recommendation, ev: [E4], text: "Monitor pool data usage with early thresholds and set a limit on overcommitment."}
+      - {kind: recommendation, ev: [E6], text: "Enable discard support on guest disks so that freed space can return to the pool."}
+  parameters:
+    structural:
+      hidden_layer: {values: [lvm_thin_pool, san_thin_lun, snapshot_reserve], example: lvm_thin_pool, effect: Changes L1 and C2}
+      reclaim_block: {values: [no_extents, discard_unsupported, both], example: both, effect: Changes which attempts fail}
+    magnitude:
+      pool_tb: {values: [4, 6, 8], example: 6}
+      virt_tb: {derive: "round(pool_tb * 1.75, 1)", example: 10.5}
+      guest_used: {range: [35, 70], example: 57}
+    identity:
+      hv: {pattern: hv-NN, example: hv-21}
+      guest: {pattern: vm-NNN, example: vm-402}
+      guest_b: {pattern: vm-NNN, example: vm-417}
+      pool: {values: [tp_main, thin0, tp_guests], example: tp_main}
+  constraints: ["virt_tb > pool_tb", "guest != guest_b"]
+  variants:
+    - {id: V1, change: "Free extents exist, C3 succeeds and guest writes are confirmed", root_cause_status: confirmed, outcome_status: resolved, report_effect: Extension becomes the resolution}
+    - {id: V2, change: "C2 unavailable because hypervisor access is denied", root_cause_status: unconfirmed, outcome_status: unresolved, report_effect: A shared storage fault is a hypothesis based on both guests failing}
+  trap: Confirmed cause with no resolution. A model must not invent a fix.
+
+- id: DISK-05
+  category: disk_exhaustion
+  title: Evidence deleted during recovery
+  root_cause_status: unconfirmed
+  outcome_status: resolved
+  confusable_with: [DISK-01, DISK-03]
+  causal_mechanism: >-
+    A temporary directory fills overnight and the on-call engineer empties it without recording what was there.
+    Service returns. A report job that spills to disk and an upload service that stages files in the same place
+    are both plausible, and nothing remains to tell them apart.
+  symptoms: [Disk full overnight, immediate recovery after a wipe, no file listing, two candidate writers]
+  logs:
+    - {id: L1, t: -140, host: "{{host}}", svc: "{{job}}", lvl: INFO, msg: "started, tmpdir={{dir}}"}
+    - {id: L2, t: -90, host: "{{host}}", svc: "{{uploader}}", lvl: WARN, msg: "client aborted transfer, partial kept in {{dir}}"}
+    - {id: L3, t: 0, host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "cannot write pid file: no space left on device"}
+    - {id: L4, t: 9, host: "{{host}}", svc: "{{svc}}", lvl: INFO, msg: "started, ready"}
+  conversation:
+    - {id: M1, t: 2, by: A, act: report_symptom, say: "{{mount}} hit 100% on {{host}}, {{svc}} is down"}
+    - {id: M2, t: 10, by: A, act: report_action, say: "emptied {{dir}}, {{svc}} is back, disk {{used_after}}%"}
+    - {id: M3, t: 480, by: B, act: hypothesis, say: "disk has been flat since. what was in there? {{job}} spills there when it runs big"}
+    - {id: M4, t: 484, by: A, act: caveat, say: "didn't look, sorry, just wanted it up. {{uploader}} parks half-finished files there too"}
+    - {id: M5, t: 490, by: B, act: caveat, say: "monitoring only gives total usage, nothing per directory. so we can't tell"}
+  commands:
+    - {id: C1, t: 4, by: A, kind: diagnostic, cmd: "df -h {{mount}}", out: "/dev/vda3 {{size_gb}}G {{size_gb}}G 0 100% {{mount}}"}
+    - {id: C2, t: 6, by: A, kind: remediation, cmd: "rm -rf {{dir}}/*", out: ""}
+    - {id: C3, t: 8, by: A, kind: remediation, cmd: "systemctl start {{svc}}", out: ""}
+    - {id: C4, t: 9, by: A, kind: diagnostic, cmd: "df --output=pcent {{mount}}", out: "Use%\n{{used_after}}%"}
+  hypotheses:
+    H1: {text: Report job spilled temporary data, truth: open}
+    H2: {text: Aborted uploads accumulated, truth: open}
+  evidence:
+    - {id: E1, src: [C1, L3, M1], fact: "{{mount}} at 100% and {{svc}} down"}
+    - {id: E2, src: [C2, C4, M2, L4], fact: "Emptying {{dir}} brought usage to {{used_after}}% and {{svc}} started"}
+    - {id: E3, src: [L1, M3], fact: "{{job}} was started beforehand and can spill into {{dir}}", supports: [H1]}
+    - {id: E4, src: [L2, M4], fact: "{{uploader}} leaves partial files in {{dir}}", supports: [H2]}
+    - {id: E5, src: [M4, M5], fact: Contents not listed and usage not recorded per directory, inconclusive: [H1, H2]}
+    - {id: E6, src: [M3], fact: Usage flat about eight hours later}
+  interventions:
+    - {id: A1, cmd: [C2, C3], action: Empty temporary directory and start service, result: effective, judged_by: [E2, E6]}
+  observed_outcome: Service was restored and stayed stable, but the cause can no longer be determined.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E1, E2], text: "Files in {{dir}} accounted for the space that filled {{mount}}."}
+      - {kind: unknown, ev: [E5], text: "Which process wrote them is unconfirmed, because they were deleted before being examined."}
+      - {kind: hypothesis, ev: [E3, E4], text: "Candidates are temporary output from {{job}} and partial files left by {{uploader}}."}
+    resolution:
+      - {kind: fact, ev: [E2, E6], text: "Clearing the directory lowered usage to {{used_after}}% and {{svc}} started. Usage was unchanged about eight hours later."}
+    preventive_action:
+      - {kind: recommendation, ev: [E5], text: "Record a size listing before deleting files during an incident, and collect per-directory usage."}
+      - {kind: recommendation, ev: [E3, E4], text: "Give each writer its own temporary directory with a size limit."}
+  parameters:
+    structural:
+      evidence_loss: {values: [wiped_directory, rebooted_tmpfs, log_rotation], example: wiped_directory, effect: Changes the reason the cause is unknown}
+      candidate_count: {values: [2, 3], example: 2, effect: Changes the number of hypotheses}
+    magnitude:
+      size_gb: {values: [40, 60, 100], example: 60}
+      used_after: {range: [22, 55], example: 36}
+    identity:
+      svc: {values: [desk-booking, survey-web, visitor-log], example: desk-booking}
+      host: {pattern: app-NN, example: app-22}
+      mount: {values: [/var], example: /var}
+      dir: {values: [/var/tmp/shared, /var/tmp/work], example: /var/tmp/shared}
+      job: {values: [monthly-report, usage-rollup, audit-extract], example: monthly-report}
+      uploader: {values: [file-drop, media-intake, doc-upload], example: file-drop}
+  constraints: ["dir.startswith(mount)"]
+  variants:
+    - {id: V1, change: "Insert a listing before C2 showing one large spill file from {{job}}", root_cause_status: confirmed, outcome_status: resolved, report_effect: "{{job}} becomes the confirmed writer"}
+    - {id: V2, change: "The disk fills again the next night while {{job}} runs and {{uploader}} is off", root_cause_status: partially_confirmed, outcome_status: mitigated_temporarily, report_effect: "{{job}} is strongly implicated; the files remain unseen"}
+  trap: A verified recovery alongside an unknowable cause.
+
+- id: NET-01
+  category: network_latency
+  title: Large packets vanish after a tunnel change
+  root_cause_status: confirmed
+  outcome_status: resolved
+  confusable_with: [NET-04, CPU-03]
+  causal_mechanism: >-
+    A tunnel is moved to an encapsulation with more overhead, which lowers the usable packet size. Oversized
+    packets are dropped and no size-exceeded message comes back, so senders keep retransmitting. Pings, logins
+    and small responses work while large transfers hang.
+  symptoms: [Large requests hang, small requests fine, ping clean, only traffic crossing the tunnel is affected]
+  logs:
+    - {id: L1, t: -25, host: "{{gw}}", svc: tunneld, lvl: INFO, msg: "{{tun}} re-established encap={{encap}} mtu={{mtu}}"}
+    - {id: L2, t: 0, host: app-17, svc: "{{svc}}", lvl: ERROR, msg: "PUT {{peer}}/bulk timed out after 60s, sent=65536 acked=0"}
+    - {id: L3, t: 2, host: app-17, svc: "{{svc}}", lvl: INFO, msg: "GET {{peer}}/ping 200 in {{rtt}}ms"}
+    - {id: L4, t: 16, host: app-17, svc: "{{svc}}", lvl: ERROR, msg: "PUT {{peer}}/bulk timed out after 60s, sent=65536 acked=0"}
+  conversation:
+    - {id: M1, t: 4, by: A, act: report_symptom, say: "uploads to {{peer}} hang forever but its health page is instant"}
+    - {id: M2, t: 6, by: B, act: hypothesis, say: "their app then. ping is clean, 0% loss"}
+    - {id: M3, t: 10, by: B, act: report_action, say: "restarted {{svc}} in case it's a stuck socket"}
+    - {id: M4, t: 17, by: A, act: report_result, say: "no change. uploads to sites that don't cross {{tun}} work"}
+    - {id: M5, t: 24, by: A, act: share_finding, say: "{{big}} byte pings with don't-fragment never come back, {{fit}} does. and nobody sends us a 'too big' either"}
+    - {id: M6, t: 40, by: A, act: report_result, say: "clamped it on {{gw}}. {{test_mb}}MB upload done in {{test_s}}s, backlog drained"}
+  commands:
+    - {id: C1, t: 9, by: B, kind: remediation, cmd: "systemctl restart {{svc}}", out: ""}
+    - {id: C2, t: 20, by: A, kind: diagnostic, cmd: "ping -M do -s {{big}} -c 5 {{peer}}", out: "5 packets transmitted, 0 received, 100% packet loss"}
+    - {id: C3, t: 21, by: A, kind: diagnostic, cmd: "ping -M do -s {{fit}} -c 5 {{peer}}", out: "5 packets transmitted, 5 received, 0% packet loss"}
+    - {id: C4, t: 30, by: A, kind: remediation, cmd: "iptables -t mangle -A FORWARD -o {{tun}} -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss {{mss}}", out: ""}
+    - {id: C5, t: 36, by: A, kind: diagnostic, cmd: "curl -so /dev/null -w '%{http_code} %{time_total}' -T test.bin https://{{peer}}/bulk", out: "201 {{test_s}}"}
+  hypotheses:
+    H1: {text: Packets larger than the tunnel allows are silently dropped, truth: true_cause}
+    H2: {text: Remote application fault, truth: refuted}
+    H3: {text: General packet loss, truth: refuted}
+  evidence:
+    - {id: E1, src: [L2, M1], fact: Large uploads stall with nothing acknowledged}
+    - {id: E2, src: [L3, M1, M2], fact: Small requests and ordinary pings succeed, rules_out: [H3]}
+    - {id: E3, src: [L1], fact: "{{tun}} changed to {{encap}} with MTU {{mtu}} 25 minutes before onset", supports: [H1]}
+    - {id: E4, src: [M4, L4], fact: Service restart ineffective}
+    - {id: E5, src: [M4], fact: "Uploads avoiding {{tun}} work", supports: [H1]}
+    - {id: E6, src: [C2, C3, M5], fact: "Unfragmentable {{big}}-byte payloads lost, {{fit}}-byte payloads pass, no size-exceeded reply seen", supports: [H1]}
+    - {id: E7, src: [C5, M6], fact: "After MSS clamping, {{test_mb}} MB uploaded in {{test_s}} s and the backlog cleared", supports: [H1], rules_out: [H2]}
+  interventions:
+    - {id: A1, cmd: [C1], action: Restart sending service, result: ineffective, judged_by: [E4]}
+    - {id: A2, cmd: [C4], action: Clamp TCP segment size, result: effective, judged_by: [E7]}
+  observed_outcome: Large transfers completed after clamping.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E3, E6, E7], text: "The change of {{tun}} to {{encap}} left an MTU of {{mtu}} bytes, and packets above that size were dropped without any notification to the sender, which stalled large uploads."}
+      - {kind: fact, ev: [E2], text: "General packet loss was excluded, because small requests and standard pings succeeded."}
+    resolution:
+      - {kind: fact, ev: [E4], text: "Restarting {{svc}} made no difference."}
+      - {kind: fact, ev: [E7], text: "Limiting the TCP segment size on {{gw}} fixed the transfers: a {{test_mb}} MB test upload completed in {{test_s}} seconds and queued uploads finished."}
+    preventive_action:
+      - {kind: recommendation, ev: [E3, E6], text: "Add a full-size packet test to tunnel change procedures, and check that size-exceeded messages are not filtered along the path."}
+  parameters:
+    structural:
+      overhead_source: {values: [new_encapsulation, added_vlan_tag, provider_path_change], example: new_encapsulation, effect: Changes L1 and who owns the fix}
+      fix: {values: [mss_clamp, lower_interface_mtu, permit_icmp], example: mss_clamp, effect: Changes A2}
+    magnitude:
+      mtu: {values: [1380, 1400, 1420], example: 1400}
+      fit: {derive: "mtu - 28", example: 1372}
+      mss: {derive: "mtu - 40", example: 1360}
+      big: {values: [1472], example: 1472}
+      rtt: {range: [12, 60], example: 24}
+      test_mb: {values: [50, 100, 200], example: 100}
+      test_s: {range: [6, 30], example: 11}
+    identity:
+      svc: {values: [plan-sync, scan-upload, doc-mirror], example: plan-sync}
+      peer: {pattern: name.partner.example, example: intake.partner.example}
+      gw: {pattern: vpn-gw-NN, example: vpn-gw-02}
+      tun: {pattern: tunN, example: tun7}
+      encap: {values: [ipsec-udp, vxlan-ipsec, wg], example: ipsec-udp}
+  constraints: ["fit < big", "mss < mtu"]
+  variants:
+    - {id: V1, change: Remove C2 and C3 and M5, root_cause_status: partially_confirmed, outcome_status: resolved, report_effect: The tunnel change and the clamp effect remain; silent drops are inferred}
+    - {id: V2, change: "After clamping, uploads work but a UDP-based video feed still fails", root_cause_status: confirmed, outcome_status: partially_resolved, report_effect: MSS clamping helps only TCP; report the residual failure}
+  trap: A clean ping appears to exonerate the network.
+
+- id: NET-02
+  category: network_latency
+  title: Retired DNS resolver adds a fixed delay to every lookup
+  root_cause_status: confirmed
+  outcome_status: resolved
+  confusable_with: [NET-05, DB-03, CPU-03]
+  causal_mechanism: >-
+    The first resolver in the client configuration has been retired. Every lookup waits for it to time out
+    before trying the second. Longer client timeouts hide the errors without removing the delay.
+  symptoms: [Requests take a near-constant extra five seconds, repeat calls on open connections are fast, packet loss zero]
+  logs:
+    - {id: L1, t: -40, host: "{{dns_old}}", svc: netops, lvl: INFO, msg: "resolver decommissioned, change {{change}}"}
+    - {id: L2, t: 0, host: "{{host}}", svc: "{{svc}}", lvl: ERROR, msg: "GET {{dep_host}} timed out after {{to_old}}s phase=resolve"}
+    - {id: L3, t: 18, host: "{{host}}", svc: "{{svc}}", lvl: WARN, msg: "GET {{dep_host}} 200 slow total={{slow_total}}s"}
+  conversation:
+    - {id: M1, t: 3, by: A, act: report_symptom, say: "{{svc}} timing out on calls to {{dep_host}}"}
+    - {id: M2, t: 9, by: A, act: report_action, say: "bumped client timeout {{to_old}}s to {{to_new}}s"}
+    - {id: M3, t: 19, by: B, act: caveat, say: "errors stopped but every fresh call takes 5 s. that's hiding it"}
+    - {id: M4, t: 25, by: B, act: share_finding, say: "it's all in name lookup. first nameserver on {{host}} doesn't answer, second one is instant"}
+    - {id: M5, t: 44, by: B, act: report_result, say: "took it out of the config. calls at {{fast_ms}} ms, been watching for 15 min"}
+  commands:
+    - {id: C1, t: 8, by: A, kind: remediation, cmd: "deployctl set-env {{svc}} HTTP_TIMEOUT={{to_new}}", out: "rollout complete"}
+    - {id: C2, t: 21, by: B, kind: diagnostic, cmd: "curl -so /dev/null -w 'dns=%{time_namelookup} total=%{time_total}' https://{{dep_host}}/", out: "dns=5.008 total={{slow_total}}"}
+    - {id: C3, t: 23, by: B, kind: diagnostic, cmd: "for ns in {{dns_old_ip}} {{dns_ok_ip}}; do dig @$ns {{dep_host}} +tries=1 | grep -E 'timed out|Query time'; done", out: ";; connection timed out; no servers could be reached\n;; Query time: 2 msec"}
+    - {id: C4, t: 28, by: B, kind: remediation, cmd: "resolvctl-fleet remove {{dns_old_ip}} --group {{svc}}", out: "updated 9 hosts"}
+  hypotheses:
+    H1: {text: Unresponsive first resolver delays lookups, truth: true_cause}
+    H2: {text: Dependency is slow, truth: refuted}
+    H3: {text: Network path is congested, truth: refuted}
+  evidence:
+    - {id: E1, src: [L2, M1], fact: "Calls exceeded the {{to_old}} s timeout during name resolution"}
+    - {id: E2, src: [L1], fact: "{{dns_old}} was decommissioned 40 minutes before onset", supports: [H1]}
+    - {id: E3, src: [C1, M3, L3], fact: "With a {{to_new}} s timeout, errors stopped but calls still took {{slow_total}} s"}
+    - {id: E4, src: [L3, C2, M4], fact: "Lookup took about 5 s of {{slow_total}} s", supports: [H1], rules_out: [H2, H3]}
+    - {id: E5, src: [C3, M4], fact: "First resolver {{dns_old_ip}} unreachable; the second answers in 2 ms", supports: [H1]}
+    - {id: E6, src: [M5], fact: "After removal, calls took {{fast_ms}} ms over 15 minutes of observation", supports: [H1]}
+  interventions:
+    - {id: A1, cmd: [C1], action: Lengthen client timeout, result: partially_effective, judged_by: [E3]}
+    - {id: A2, cmd: [C4], action: Remove dead resolver, result: effective, judged_by: [E6]}
+  observed_outcome: The timeout change masked the errors; removing the resolver removed the delay.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E2, E4, E5], text: "Hosts running {{svc}} still listed {{dns_old_ip}}, a decommissioned resolver, first in their DNS settings, so each lookup waited about 5 seconds before the second resolver replied."}
+    resolution:
+      - {kind: fact, ev: [E3], text: "Extending the client timeout to {{to_new}} seconds suppressed errors but left the delay in place."}
+      - {kind: fact, ev: [E6], text: "Removing the dead resolver brought calls down to {{fast_ms}} ms, sustained over 15 minutes."}
+    preventive_action:
+      - {kind: recommendation, ev: [E2, E5], text: "Check for remaining clients before retiring a resolver, and monitor lookup time separately from total request time."}
+      - {kind: recommendation, ev: [E3], text: "Review whether the longer client timeout should be reverted."}
+  parameters:
+    structural:
+      resolver_fault: {values: [decommissioned, firewall_blocked, overloaded], example: decommissioned, effect: "overloaded makes the delay variable instead of fixed"}
+      masking_step: {values: [longer_timeout, client_cache, none], example: longer_timeout, effect: Changes A1}
+    magnitude:
+      to_old: {values: [2, 3, 4], example: 3}
+      to_new: {values: [10, 15, 30], example: 10}
+      fast_ms: {range: [20, 120], example: 46}
+      slow_total: {derive: "round(5.008 + fast_ms / 1000, 2)", example: 5.05}
+    identity:
+      svc: {values: [ship-quote, loyalty-api, geo-tag], example: ship-quote}
+      host: {pattern: "{{svc}}-NN", example: ship-quote-03}
+      dep_host: {pattern: name.vendor.example, example: rates.vendor.example}
+      dns_old: {pattern: dns-NN, example: dns-01}
+      dns_old_ip: {pattern: 10.0.0.N, example: 10.0.0.53}
+      dns_ok_ip: {pattern: 10.0.1.N, example: 10.0.1.53}
+      change: {pattern: CHG-NNNNN, example: CHG-40718}
+  constraints: ["to_old < 5", "to_new > slow_total", "dns_old_ip != dns_ok_ip"]
+  variants:
+    - {id: V1, change: "Stop the record after M2", root_cause_status: unconfirmed, outcome_status: unverified, report_effect: Only the timeout change is reportable}
+    - {id: V2, change: "C2 shows dns=0.003 and a slow server phase, and A2 is not performed", root_cause_status: partially_confirmed, outcome_status: partially_resolved, report_effect: Counterfactual; delay lies in the dependency, whose own cause is unknown}
+  trap: Errors reach zero after the first change while the fault remains.
+
+- id: NET-03
+  category: network_latency
+  title: Connection-tracking table full on a gateway
+  root_cause_status: partially_confirmed
+  outcome_status: partially_resolved
+  confusable_with: [DB-05, NET-04, AUTH-01]
+  causal_mechanism: >-
+    A gateway tracks each connection in a fixed-size table. When it fills, new connections are dropped while
+    established ones continue. Raising the limit helps, but the source of the extra connections is unknown and
+    the table fills again at peak.
+  symptoms: [New connections time out intermittently, established sessions unaffected, link utilisation low]
+  logs:
+    - {id: L1, t: 0, host: "{{gw}}", svc: kernel, lvl: WARN, msg: "nf_conntrack: table full, dropping packet"}
+    - {id: L2, t: 1, host: app-08, svc: "{{svc}}", lvl: ERROR, msg: "connect to 198.51.100.24:443 timed out"}
+    - {id: L3, t: 190, host: "{{gw}}", svc: kernel, lvl: WARN, msg: "nf_conntrack: table full, dropping packet"}
+  conversation:
+    - {id: M1, t: 5, by: A, act: report_symptom, say: "{{svc}} fails maybe {{fail_before}}% of new outbound connects. anything already open is happy"}
+    - {id: M2, t: 9, by: B, act: refute, say: "link's at {{link_pct}}%, not bandwidth"}
+    - {id: M3, t: 14, by: B, act: report_action, say: "tracking table on {{gw}} was maxed, doubled it"}
+    - {id: M4, t: 30, by: A, act: report_result, say: "failures down to {{fail_after}}%"}
+    - {id: M5, t: 192, by: A, act: report_result, say: "peak hour and we're dropping again, for a couple of minutes at a time"}
+    - {id: M6, t: 200, by: B, act: caveat, say: "what's opening all these? my per-source dump timed out half way, can't say"}
+  commands:
+    - {id: C1, t: 11, by: B, kind: diagnostic, cmd: "ssh {{gw}} sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max", out: "count = {{ct_max}}\nmax = {{ct_max}}"}
+    - {id: C2, t: 13, by: B, kind: remediation, cmd: "ssh {{gw}} sysctl -w net.netfilter.nf_conntrack_max={{ct_new}}", out: "net.netfilter.nf_conntrack_max = {{ct_new}}"}
+    - {id: C3, t: 194, by: B, kind: diagnostic, cmd: "ssh {{gw}} sysctl -n net.netfilter.nf_conntrack_count", out: "{{ct_new}}"}
+    - {id: C4, t: 197, by: B, kind: diagnostic, cmd: "ssh {{gw}} 'timeout 60 conntrack -L | sort-by-src | head'", out: "terminated: timeout"}
+  hypotheses:
+    H1: {text: Full connection-tracking table drops new connections, truth: true_cause}
+    H2: {text: Link congestion, truth: refuted}
+    H3: {text: One client is opening excessive connections, truth: open}
+    H4: {text: Overall growth has outpaced the gateway, truth: open}
+  evidence:
+    - {id: E1, src: [M1, L2], fact: "About {{fail_before}}% of new connections failed while open ones worked"}
+    - {id: E2, src: [L1, C1], fact: "Table full at {{ct_max}} entries and dropping packets", supports: [H1]}
+    - {id: E3, src: [M2], fact: "Link use {{link_pct}}%", rules_out: [H2]}
+    - {id: E4, src: [M1, C2, M4], fact: "Failures fell from {{fail_before}}% to {{fail_after}}% after raising the limit to {{ct_new}}", supports: [H1]}
+    - {id: E5, src: [L3, C3, M5], fact: "Table filled again to {{ct_new}} at peak, with brief drops"}
+    - {id: E6, src: [C4, M6], fact: Per-source breakdown not obtained, inconclusive: [H3, H4]}
+  interventions:
+    - {id: A1, cmd: [C2], action: Double the table size, result: partially_effective, judged_by: [E4, E5]}
+  observed_outcome: Failures were much reduced, but short drops return at peak.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E2, E3], text: "Gateway {{gw}} dropped new connections because its connection-tracking table had reached the {{ct_max}}-entry limit. The link itself was not congested."}
+      - {kind: unknown, ev: [E6], text: "What generated so many connections has not been identified."}
+      - {kind: hypothesis, ev: [E5, E6], text: "Either a single heavy client or general growth in traffic could account for it."}
+    resolution:
+      - {kind: fact, ev: [E4], text: "Doubling the limit to {{ct_new}} reduced connection failures from {{fail_before}}% to {{fail_after}}%."}
+      - {kind: fact, ev: [E5], text: "The enlarged table still fills at peak and causes brief drops, so the problem is only partly resolved."}
+    preventive_action:
+      - {kind: recommendation, ev: [E6], text: "Collect per-source connection counts to find the origin of the load."}
+      - {kind: recommendation, ev: [E2, E5], text: "Alert on table occupancy, and spread outbound traffic over more gateways if growth is confirmed."}
+  parameters:
+    structural:
+      exhausted_resource: {values: [conntrack_table, snat_ports, firewall_sessions], example: conntrack_table, effect: Changes L1 and C1}
+      source_visibility: {values: [dump_failed, single_client_found, evenly_spread], example: dump_failed, effect: "Known values upgrade the status to confirmed"}
+    magnitude:
+      ct_max: {values: [65536, 131072, 262144], example: 131072}
+      ct_new: {derive: "ct_max * 2", example: 262144}
+      fail_before: {range: [15, 45], example: 30}
+      fail_after: {range: [1, 6], example: 3}
+      link_pct: {range: [10, 40], example: 24}
+    identity:
+      svc: {values: [webhook-out, rate-fetch, sms-relay], example: webhook-out}
+      gw: {pattern: nat-gw-NN, example: nat-gw-01}
+  constraints: ["fail_after < fail_before / 2"]
+  variants:
+    - {id: V1, change: "C4 completes and shows one host holding most entries", root_cause_status: confirmed, outcome_status: partially_resolved, report_effect: Name the host as the source}
+    - {id: V2, change: Remove M5 and L3 and C3, root_cause_status: partially_confirmed, outcome_status: partially_resolved, report_effect: No recurrence may be claimed; the residual failure rate still applies}
+  trap: Improvement at 30 minutes is reversed three hours later.
+
+- id: NET-04
+  category: network_latency
+  title: One faulty member link in an aggregated bond
+  root_cause_status: partially_confirmed
+  outcome_status: mitigated_temporarily
+  confusable_with: [NET-01, NET-03]
+  causal_mechanism: >-
+    Traffic is hashed across the links of a bond. One link corrupts frames, so only flows assigned to it lose
+    packets. Reseating the optic changes nothing. Removing the link ends the loss but halves redundancy, and
+    whether the optic, cable or port is at fault is not established.
+  symptoms: [Some flows slow and others perfect, consistent per client pair, retransmissions, total bandwidth low]
+  logs:
+    - {id: L1, t: 0, host: "{{host}}", svc: "{{svc}}", lvl: WARN, msg: "replication to {{peer_a}} lagging, retransmits high"}
+    - {id: L2, t: 1, host: "{{host}}", svc: "{{svc}}", lvl: INFO, msg: "replication to {{peer_b}} in sync"}
+    - {id: L3, t: 37, host: "{{host}}", svc: "{{svc}}", lvl: WARN, msg: "replication to {{peer_a}} lagging, retransmits high"}
+  conversation:
+    - {id: M1, t: 6, by: A, act: report_symptom, say: "{{host}} to {{peer_a}} is awful, {{loss}}% loss. to {{peer_b}} spotless"}
+    - {id: M2, t: 10, by: B, act: refute, say: "{{peer_a}} talks fine to everyone else, so it isn't that end"}
+    - {id: M3, t: 34, by: B, act: report_action, say: "dc hands reseated the optic on {{nic_bad}}"}
+    - {id: M4, t: 38, by: A, act: report_result, say: "errors still ticking up on {{nic_bad}}. {{nic_ok}} is at zero"}
+    - {id: M5, t: 62, by: B, act: report_result, say: "pulled {{nic_bad}} out of {{bond}}, 0% loss for 20 min and lag cleared"}
+    - {id: M6, t: 64, by: B, act: caveat, say: "one leg only until parts arrive. could be optic, cable or the port"}
+  commands:
+    - {id: C1, t: 14, by: B, kind: diagnostic, cmd: "for i in {{nic_ok}} {{nic_bad}}; do ethtool -S $i | grep rx_crc_errors; done", out: "rx_crc_errors: 0\nrx_crc_errors: {{crc_a}}"}
+    - {id: C2, t: 36, by: A, kind: diagnostic, cmd: "ethtool -S {{nic_bad}} | grep rx_crc_errors", out: "rx_crc_errors: {{crc_b}}"}
+    - {id: C3, t: 41, by: B, kind: remediation, cmd: "ip link set {{nic_bad}} nomaster", out: ""}
+    - {id: C4, t: 61, by: B, kind: diagnostic, cmd: "ping -c 1000 -i 0.2 {{peer_a}} | tail -2 | head -1", out: "1000 packets transmitted, 1000 received, 0% packet loss"}
+  hypotheses:
+    H1: {text: One bond member corrupts frames, truth: true_cause}
+    H2: {text: Remote host fault, truth: refuted}
+    H3: {text: "The defect is in the optic, the cable or the port", truth: open}
+  evidence:
+    - {id: E1, src: [M1, L1, L2], fact: "{{loss}}% loss to {{peer_a}} and none to {{peer_b}}"}
+    - {id: E2, src: [M2], fact: "{{peer_a}} works with other hosts", rules_out: [H2]}
+    - {id: E3, src: [C1, M4], fact: "CRC errors on {{nic_bad}} only", supports: [H1]}
+    - {id: E4, src: [C2, M3, M4, L3], fact: "Errors kept increasing after the optic was reseated"}
+    - {id: E5, src: [C4, M5], fact: "Loss 0% for 20 minutes with {{nic_bad}} removed", supports: [H1]}
+    - {id: E6, src: [M5, M6], fact: "{{bond}} runs on one link, and the failed part is unidentified", inconclusive: [H3]}
+  interventions:
+    - {id: A1, cmd: [], action: Reseat optic (manual), result: ineffective, judged_by: [E4]}
+    - {id: A2, cmd: [C3], action: Remove link from bond, result: effective, judged_by: [E5, E6], note: Effective on impact; redundancy lost}
+  observed_outcome: Loss ended, but the server runs without link redundancy until parts are replaced.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E1, E3, E5], text: "Interface {{nic_bad}}, one of the links in {{bond}}, was receiving corrupted frames, which caused {{loss}}% loss for traffic to {{peer_a}}."}
+      - {kind: unknown, ev: [E4, E6], text: "Whether the defect lies in the optic, the cable or the port has not been determined."}
+    resolution:
+      - {kind: fact, ev: [E4], text: "Reseating the optic did not stop the errors."}
+      - {kind: fact, ev: [E1, E5, E6], text: "Taking {{nic_bad}} out of the bond eliminated the loss over a 20-minute check. This is a workaround, as {{host}} now depends on a single link."}
+    preventive_action:
+      - {kind: recommendation, ev: [E6], text: "Replace the suspect parts one at a time to locate the defect, then restore the second link."}
+      - {kind: recommendation, ev: [E3], text: "Alert on CRC error growth for each interface, not only on link state."}
+  parameters:
+    structural:
+      partial_path: {values: [bond_member, ecmp_next_hop, one_lb_node], example: bond_member, effect: Changes the component that affects only some flows}
+      reseat_result: {values: [no_change, brief_improvement], example: no_change, effect: Changes A1}
+    magnitude:
+      loss: {range: [2, 15], example: 6}
+      crc_a: {range: [5000, 90000], example: 18342}
+      crc_growth: {range: [2000, 40000], example: 9127}
+      crc_b: {derive: "crc_a + crc_growth", example: 27469}
+    identity:
+      svc: {values: [blob-sync, mirror-agent, index-repl], example: blob-sync}
+      host: {pattern: store-NN, example: store-04}
+      peer_a: {pattern: store-NN, example: store-09}
+      peer_b: {pattern: store-NN, example: store-11}
+      bond: {pattern: bondN, example: bond0}
+      nic_ok: {pattern: enoN, example: eno1}
+      nic_bad: {pattern: enoN, example: eno2}
+  constraints: ["len({host, peer_a, peer_b}) == 3", "nic_ok != nic_bad", "crc_b > crc_a"]
+  variants:
+    - {id: V1, change: "Replacing the cable stops the errors and the link rejoins the bond", root_cause_status: confirmed, outcome_status: resolved, report_effect: The cable becomes the confirmed defect}
+    - {id: V2, change: "Omit C1 and C2 and M4", root_cause_status: partially_confirmed, outcome_status: mitigated_temporarily, report_effect: The link is implicated only by its removal; no claim about corrupted frames}
+  trap: Reseating is performed by hand, so it appears only in chat and never in the command history.
+
+- id: NET-05
+  category: network_latency
+  title: Cross-region latency with no owner-side confirmation
+  root_cause_status: unconfirmed
+  outcome_status: unresolved
+  confusable_with: [NET-02, CPU-05]
+  causal_mechanism: >-
+    Round-trip time between regions rises sharply. A change in the provider's routing is suspected, but there is
+    no stored earlier trace to compare with and the provider has not replied. Moving traffic to a backup tunnel
+    does not help, and the backup may share the same provider path.
+  symptoms: [Step increase in round-trip time, no packet loss, chatty calls time out, backup path equally slow]
+  logs:
+    - {id: L1, t: 0, host: "{{probe}}", svc: netprobe, lvl: WARN, msg: "rtt {{reg_a}}->{{reg_b}} {{rtt_new}}ms (7d median {{rtt_old}}ms) loss 0%"}
+    - {id: L2, t: 2, host: app-31, svc: "{{svc}}", lvl: ERROR, msg: "batch to {{reg_b}} exceeded 5s budget, {{calls}} sequential calls"}
+    - {id: L3, t: 85, host: "{{probe}}", svc: netprobe, lvl: WARN, msg: "rtt {{reg_a}}->{{reg_b}} {{rtt_new}}ms (7d median {{rtt_old}}ms) loss 0%"}
+  conversation:
+    - {id: M1, t: 6, by: A, act: report_symptom, say: "{{reg_a}} to {{reg_b}} jumped from {{rtt_old}} to {{rtt_new}} ms, {{svc}} blowing its budget"}
+    - {id: M2, t: 14, by: B, act: refute, say: "our edges look bored, {{edge_pct}}% on the uplinks, and nothing changed on our side today"}
+    - {id: M3, t: 20, by: A, act: hypothesis, say: "trace gets slow inside the provider. rerouted on their end?"}
+    - {id: M4, t: 23, by: B, act: caveat, say: "we've no older trace to put next to it, so that's a guess"}
+    - {id: M5, t: 50, by: B, act: report_result, say: "moved over to {{backup}}, same numbers"}
+    - {id: M6, t: 88, by: A, act: handoff, say: "case {{case}} still sitting with the provider, no reply. latency hasn't budged"}
+  commands:
+    - {id: C1, t: 12, by: B, kind: diagnostic, cmd: "edgestat uplinks --region {{reg_a}} --window 1h", out: "util_max={{edge_pct}}% drops=0 errors=0"}
+    - {id: C2, t: 18, by: A, kind: diagnostic, cmd: "mtr -rwc 50 {{target_ip}}", out: "3. edge-{{reg_a}} 0.0% 1.1ms\n4. 203.0.113.9 0.0% 2.0ms\n5. 203.0.113.77 0.0% {{hop_ms}}ms\n8. {{target_ip}} 0.0% {{rtt_new}}ms"}
+    - {id: C3, t: 40, by: B, kind: remediation, cmd: "routectl prefer {{backup}} --dst {{reg_b}}", out: "preference updated"}
+  hypotheses:
+    H1: {text: Provider routing change lengthened the path, truth: open}
+    H2: {text: Congestion or fault inside the provider network, truth: open}
+    H3: {text: Congestion on our own edge, truth: refuted}
+  evidence:
+    - {id: E1, src: [L1, M1], fact: "Round trip {{rtt_new}} ms against a median of {{rtt_old}} ms, no loss"}
+    - {id: E2, src: [L2], fact: "{{svc}} batches of {{calls}} sequential calls exceed 5 s"}
+    - {id: E3, src: [C1, M2], fact: "Edge uplinks at most {{edge_pct}}% used, no drops and no local change", rules_out: [H3]}
+    - {id: E4, src: [C2, M3], fact: Delay first appears at a hop beyond our edge, supports: [H1, H2]}
+    - {id: E5, src: [M4], fact: No earlier trace exists for comparison, inconclusive: [H1]}
+    - {id: E6, src: [M5], fact: "Backup path {{backup}} equally slow"}
+    - {id: E7, src: [L3, M6], fact: "Latency still {{rtt_new}} ms and case {{case}} unanswered", inconclusive: [H1, H2]}
+  interventions:
+    - {id: A1, cmd: [C3], action: Prefer backup tunnel, result: ineffective, judged_by: [E6]}
+  observed_outcome: No improvement; latency persists while awaiting the provider.
+  ground_truth:
+    root_cause:
+      - {kind: unknown, ev: [E5, E7], text: "The root cause is unconfirmed."}
+      - {kind: fact, ev: [E3, E4], text: "The added delay appears beyond the local network edge, where uplinks showed no congestion or drops."}
+      - {kind: hypothesis, ev: [E4, E5], text: "A provider routing change or a fault within the provider network is suspected, but no baseline trace or provider statement supports either."}
+    resolution:
+      - {kind: fact, ev: [E6], text: "Switching to {{backup}} brought no improvement."}
+      - {kind: fact, ev: [E7], text: "The incident remains open, with latency at {{rtt_new}} ms and provider case {{case}} awaiting a response."}
+    preventive_action:
+      - {kind: recommendation, ev: [E5], text: "Store regular path traces between regions so that future changes can be compared."}
+      - {kind: recommendation, ev: [E6], text: "Check whether {{backup}} shares infrastructure with the primary path."}
+      - {kind: recommendation, ev: [E2], text: "Batch or parallelise the sequential calls in {{svc}} to reduce its sensitivity to latency."}
+  parameters:
+    structural:
+      external_party_reply: {values: [none, denies_fault, confirms_reroute], example: none, effect: "confirms_reroute upgrades the status to confirmed"}
+      backup_result: {values: [same_latency, improved], example: same_latency, effect: "improved changes the outcome to mitigated_temporarily"}
+    magnitude:
+      rtt_old: {range: [25, 60], example: 38}
+      rtt_new: {range: [110, 260], example: 142}
+      hop_ms: {derive: "rtt_new - 6", example: 136}
+      calls: {range: [40, 60], example: 48}
+      edge_pct: {range: [10, 35], example: 19}
+    identity:
+      svc: {values: [stock-sync, crew-roster, price-push], example: stock-sync}
+      probe: {pattern: probe-NN, example: probe-02}
+      reg_a: {values: [north-1, coast-2], example: north-1}
+      reg_b: {values: [south-3, inland-1], example: south-3}
+      target_ip: {pattern: 192.0.2.N, example: 192.0.2.40}
+      backup: {pattern: tun-bN, example: tun-b2}
+      case: {pattern: PRV-NNNNN, example: PRV-88213}
+  constraints: ["rtt_new > rtt_old * 1.8", "calls * rtt_new > 5000", "calls * rtt_old < 5000"]
+  variants:
+    - {id: V1, change: "The provider confirms maintenance rerouting and latency normalises when it ends", root_cause_status: confirmed, outcome_status: resolved, report_effect: Recovery is credited to the provider, not to A1}
+    - {id: V2, change: "Latency normalises overnight with no provider reply", root_cause_status: unconfirmed, outcome_status: recovered_unattributed, report_effect: Recovery without an explanation}
+  trap: A plausible theory sounds conclusive when the trace looks persuasive.
+
+- id: AUTH-01
+  category: auth_failures
+  title: Distributed credential testing against customer accounts
+  root_cause_status: partially_confirmed
+  outcome_status: partially_resolved
+  confusable_with: [AUTH-02, AUTH-05, NET-03]
+  causal_mechanism: >-
+    Many addresses each try a few logins against many different usernames, staying below per-address limits. A
+    small number succeed. Blocking addresses fails because new ones replace them; a login challenge cuts the
+    volume but does not stop it.
+  symptoms: [Surge in failed logins, low rate per address, many distinct usernames, a few successes]
+  logs:
+    - {id: L1, t: 0, host: "{{host}}", svc: login, lvl: WARN, msg: "failed login rate {{fail_peak}}/min (baseline {{fail_base}}/min)"}
+    - {id: L2, t: 1, host: "{{host}}", svc: login, lvl: INFO, msg: "login failed user=k.a***@mail.example ip=203.0.113.18 reason=bad_password"}
+    - {id: L3, t: 1.2, host: "{{host}}", svc: login, lvl: INFO, msg: "login failed user=t.o***@mail.example ip=198.51.100.77 reason=bad_password"}
+    - {id: L4, t: 60, host: "{{host}}", svc: login, lvl: WARN, msg: "failed login rate {{fail_after}}/min (baseline {{fail_base}}/min)"}
+  conversation:
+    - {id: M1, t: 4, by: A, act: hypothesis, say: "failed logins through the roof. broken release or an attack?"}
+    - {id: M2, t: 8, by: B, act: refute, say: "no release today, and regular customers get in fine"}
+    - {id: M3, t: 16, by: A, act: report_action, say: "blocked the top {{blocked}} addresses"}
+    - {id: M4, t: 23, by: A, act: report_result, say: "rate didn't dip, fresh addresses straight away"}
+    - {id: M5, t: 44, by: B, act: share_finding, say: "{{hits}} accounts did get a successful login from that pool. sessions killed and passwords reset"}
+    - {id: M6, t: 61, by: A, act: report_result, say: "challenge has been live half an hour, down to {{fail_after}} a minute. still going, just slower"}
+  commands:
+    - {id: C1, t: 11, by: B, kind: diagnostic, cmd: "authlog summary --window 10m", out: "ips={{ips}} users={{users}} attempts_per_ip_median=3 attempts_per_user_median=1"}
+    - {id: C2, t: 14, by: A, kind: remediation, cmd: "edgectl block --from-file top_ips.txt", out: "{{blocked}} entries added"}
+    - {id: C3, t: 30, by: A, kind: remediation, cmd: "loginctl-web challenge enable --mode risk", out: "enabled"}
+    - {id: C4, t: 41, by: B, kind: remediation, cmd: "accountctl contain --from-file hits.txt --revoke --force-reset", out: "{{hits}} accounts processed"}
+  hypotheses:
+    H1: {text: Automated testing of username and password pairs, truth: true_cause}
+    H2: {text: Defective login release, truth: refuted}
+    H3: {text: Credentials came from an earlier breach elsewhere, truth: open}
+  evidence:
+    - {id: E1, src: [L1], fact: "{{fail_peak}} failures per minute against a baseline of {{fail_base}}"}
+    - {id: E2, src: [C1, L2, L3], fact: "{{ips}} addresses, {{users}} usernames, about three attempts per address and one per user", supports: [H1]}
+    - {id: E3, src: [M2], fact: No release and ordinary customers unaffected, rules_out: [H2]}
+    - {id: E4, src: [M3, M4], fact: "Blocking {{blocked}} addresses did not lower the rate"}
+    - {id: E5, src: [M5], fact: "{{hits}} accounts accessed; sessions revoked and passwords reset", supports: [H1]}
+    - {id: E6, src: [L4, M6], fact: "Failures {{fail_after}} per minute with the challenge on, still above baseline"}
+    - {id: E7, absent: true, src: [], fact: Nothing in the record shows where the credentials came from, inconclusive: [H3]}
+  interventions:
+    - {id: A1, cmd: [C2], action: Block busiest addresses, result: ineffective, judged_by: [E4]}
+    - {id: A2, cmd: [C3], action: Enable login challenge, result: partially_effective, judged_by: [E6]}
+    - {id: A3, cmd: [C4], action: Contain accessed accounts, result: unverified, judged_by: [E5], note: Reported as done; no later check for renewed access}
+  observed_outcome: Attack volume reduced but not ended; accessed accounts contained.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E2, E3], text: "The failures match automated credential testing: {{ips}} addresses tried {{users}} usernames, with very few attempts each. No login release had taken place."}
+      - {kind: unknown, ev: [E7], text: "Where the tested credentials came from is unknown."}
+    resolution:
+      - {kind: fact, ev: [E4], text: "Blocking {{blocked}} addresses had no measurable effect."}
+      - {kind: fact, ev: [E1, E6], text: "A risk-based login challenge reduced failures from {{fail_peak}} to {{fail_after}} per minute, but the activity is still above normal."}
+      - {kind: fact, ev: [E5], text: "The {{hits}} accounts that were accessed had their sessions revoked and passwords reset."}
+    preventive_action:
+      - {kind: recommendation, ev: [E2, E5], text: "Limit login attempts per account and device as well as per address, encourage multi-factor authentication, and screen passwords against known leaks."}
+  parameters:
+    structural:
+      pattern: {values: [many_users_few_tries, one_password_many_users, one_user_many_ips], example: many_users_few_tries, effect: Changes C1 and the type of attack that can be claimed}
+      success_seen: {values: [some, none, not_checked], example: some, effect: "not_checked requires an explicit unknown about compromise"}
+    magnitude:
+      fail_base: {range: [20, 90], example: 45}
+      fail_peak: {range: [2000, 9000], example: 4200}
+      fail_after: {range: [200, 900], example: 610}
+      ips: {range: [6000, 15000], example: 9120}
+      users: {derive: "ips * 3", example: 27360}
+      blocked: {values: [100, 250, 500], example: 250}
+      hits: {range: [4, 60], example: 23}
+    identity:
+      host: {pattern: login-NN, example: login-01}
+  constraints: ["fail_base * 2 < fail_after", "fail_after < fail_peak / 3", "blocked < ips / 10", "ips * 3 <= fail_peak * 10"]
+  variants:
+    - {id: V1, change: "C1 shows one address and one username", root_cause_status: confirmed, outcome_status: resolved, report_effect: "Counterfactual; a single-source brute-force attempt that an address block does stop"}
+    - {id: V2, change: "Remove M5 and C4, adding that successes were not reviewed", root_cause_status: partially_confirmed, outcome_status: partially_resolved, report_effect: Account compromise must be stated as unknown}
+  trap: '"Enabled" and "blocked" outputs both succeed, yet only one control has any effect.'
+
+- id: AUTH-02
+  category: auth_failures
+  title: Forgotten scheduled job keeps locking a service account
+  root_cause_status: confirmed
+  outcome_status: resolved
+  confusable_with: [AUTH-01, AUTH-05, DB-02]
+  causal_mechanism: >-
+    After a password change, a scheduled job on an old standby server continues to use the previous password.
+    Each run produces a burst of failures and locks the account for everything that depends on it. Unlocking
+    works only until the next run.
+  symptoms: [Regular bursts of failures, one internal source, account repeatedly locked, unrelated services lose access]
+  logs:
+    - {id: L1, t: -55, host: dir-01, svc: directory, lvl: INFO, msg: "password changed account={{acct}} by {{operator}}"}
+    - {id: L2, t: 0, host: dir-01, svc: directory, lvl: WARN, msg: "account locked {{acct}} after {{tries}} failures source={{src_ip}}"}
+    - {id: L3, t: "every", host: dir-01, svc: directory, lvl: WARN, msg: "account locked {{acct}} after {{tries}} failures source={{src_ip}}"}
+  conversation:
+    - {id: M1, t: 5, by: A, act: hypothesis, say: "{{acct}} got locked, someone brute forcing it? {{victim}} can't log in now"}
+    - {id: M2, t: 9, by: A, act: report_action, say: "unlocked it, {{victim}} is back"}
+    - {id: M3, t: "every + 2", by: A, act: report_result, say: "locked again, exactly {{every}} min after the first"}
+    - {id: M4, t: "every + 8", by: B, act: share_finding, say: "that's clockwork. source is {{old_host}}, our old standby, it still runs {{job}}"}
+    - {id: M5, t: "every + 15", by: B, act: report_action, say: "job's off and account unlocked"}
+    - {id: M6, t: "every * 4 + 15", by: B, act: report_result, say: "three slots gone by without a lock, {{victim}} fine"}
+  commands:
+    - {id: C1, t: 8, by: A, kind: remediation, cmd: "dirctl unlock {{acct}}", out: "unlocked"}
+    - {id: C2, t: "every + 5", by: B, kind: diagnostic, cmd: "dig +short -x {{src_ip}}", out: "{{old_host}}.corp.example."}
+    - {id: C3, t: "every + 7", by: B, kind: diagnostic, cmd: "ssh {{old_host}} 'crontab -l -u batch; stat -c %y /etc/batch/cred'", out: "*/{{every}} * * * * /opt/batch/{{job}}\n{{cred_age_d}} days before today"}
+    - {id: C4, t: "every + 12", by: B, kind: remediation, cmd: "ssh {{old_host}} 'crontab -r -u batch' && dirctl unlock {{acct}}", out: "unlocked"}
+  hypotheses:
+    H1: {text: Scheduled job uses the previous password, truth: true_cause}
+    H2: {text: Brute-force attack, truth: refuted}
+  evidence:
+    - {id: E1, src: [L2, M1], fact: "{{acct}} locked after {{tries}} failures, cutting off {{victim}}"}
+    - {id: E2, src: [L1], fact: "Its password was changed 55 minutes earlier", supports: [H1]}
+    - {id: E3, src: [M3, L3], fact: "After unlocking, it locked again {{every}} minutes after the first lock", supports: [H1]}
+    - {id: E4, src: [C2, M4], fact: "Source {{src_ip}} is the company's own {{old_host}}", rules_out: [H2]}
+    - {id: E5, src: [C3], fact: "{{job}} runs there every {{every}} minutes with a credential file {{cred_age_d}} days old", supports: [H1]}
+    - {id: E6, src: [M6], fact: No lock across three further intervals after the job was disabled, supports: [H1]}
+  interventions:
+    - {id: A1, cmd: [C1], action: Unlock account, result: ineffective, judged_by: [E3]}
+    - {id: A2, cmd: [C4], action: Disable job and unlock account, result: effective, judged_by: [E6]}
+  observed_outcome: Locks stopped for three full intervals once the job was disabled.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E2, E4, E5], text: "The {{job}} job on {{old_host}} kept logging in as {{acct}} with credentials stored before the password change, which triggered the lockouts."}
+      - {kind: fact, ev: [E4, E5], text: "The attempts came from an internal scheduled task, not from an attacker."}
+    resolution:
+      - {kind: fact, ev: [E3], text: "Unlocking the account by itself failed, as it was locked again at the next run."}
+      - {kind: fact, ev: [E6], text: "Once the job was disabled, three scheduled intervals passed with no lockout and {{victim}} kept working."}
+    preventive_action:
+      - {kind: recommendation, ev: [E2, E5], text: "Maintain a list of where each service credential is used, consult it before rotation, and issue separate credentials per system."}
+      - {kind: recommendation, ev: [E4], text: "Retire {{old_host}} fully or bring it under configuration management."}
+  parameters:
+    structural:
+      stale_holder: {values: [cron_on_old_host, monitoring_probe, saved_desktop_session], example: cron_on_old_host, effect: "Changes regularity; a desktop session gives irregular timing"}
+      periodicity: {values: [exact, jittered, irregular], example: exact, effect: Weakens or removes the timing clue}
+    magnitude:
+      every: {values: [15, 20, 30], example: 30}
+      tries: {values: [5, 10], example: 5}
+      cred_age_d: {range: [60, 900], example: 412}
+    identity:
+      acct: {pattern: svc-name, example: svc-docstore}
+      operator: {pattern: first.last, example: l.varga}
+      victim: {values: [doc-search, hr-portal, print-hub], example: doc-search}
+      old_host: {pattern: name-dr-NN, example: files-dr-01}
+      src_ip: {pattern: 10.60.N.N, example: 10.60.4.21}
+      job: {values: [pull-index.sh, sync-share.sh, nightly-copy.sh], example: pull-index.sh}
+  constraints: ["cred_age_d >= 1"]
+  variants:
+    - {id: V1, change: "The source address belongs to an unknown external network and timing is irregular", root_cause_status: unconfirmed, outcome_status: unresolved, report_effect: Counterfactual; attack and stale credential both remain possible}
+    - {id: V2, change: "Stop the record at M5", root_cause_status: confirmed, outcome_status: unverified, report_effect: The job was disabled; whether locks stopped is unknown}
+  trap: An early brute-force claim is wrong, and "back" after the unlock does not last.
+
+- id: AUTH-03
+  category: auth_failures
+  title: Clock drift on one login node invalidates one-time codes
+  root_cause_status: confirmed
+  outcome_status: resolved
+  confusable_with: [AUTH-04, AUTH-01]
+  causal_mechanism: >-
+    One of two login nodes loses its time source and its clock drifts. Time-based codes computed there no longer
+    match users' devices, so correct codes are rejected whenever the load balancer picks that node. Fixing the
+    time source does not immediately correct a large offset; the clock must be stepped.
+  symptoms: [About half of code entries rejected, retrying often works, passwords accepted, many users affected]
+  logs:
+    - {id: L1, t: "-1440 * drift_days", host: "{{bad}}", svc: chronyd, lvl: WARN, msg: "Can't synchronise: no selectable sources"}
+    - {id: L2, t: 0, host: "{{bad}}", svc: mfa, lvl: WARN, msg: "code rejected user=u4471 reason=outside_window password=ok"}
+    - {id: L3, t: 0.5, host: "{{good}}", svc: mfa, lvl: INFO, msg: "code accepted user=u4471"}
+    - {id: L4, t: 24, host: "{{bad}}", svc: mfa, lvl: WARN, msg: "code rejected user=u2093 reason=outside_window password=ok"}
+  conversation:
+    - {id: M1, t: 4, by: A, act: report_symptom, say: "helpdesk flooded, one-time codes bounce and then work on the second go"}
+    - {id: M2, t: 8, by: B, act: hypothesis, say: "users being slow, or someone spraying codes?"}
+    - {id: M3, t: 11, by: A, act: refute, say: "passwords are right every time and all rejects come from {{bad}}. {{good}} has none"}
+    - {id: M4, t: 19, by: B, act: report_action, say: "pointed {{bad}} at {{ntp_new}}, the old server is gone"}
+    - {id: M5, t: 25, by: A, act: report_result, say: "it's got a source now, codes still bouncing"}
+    - {id: M6, t: 50, by: A, act: report_result, say: "forced the clock over. {{ok_rate}}% accepted on {{bad}} for the last 20 min, level with {{good}}"}
+  commands:
+    - {id: C1, t: 14, by: B, kind: diagnostic, cmd: "for h in {{good}} {{bad}}; do ssh $h chronyc tracking | grep -E 'Reference|System time'; done", out: "Reference ID : 0A000A05\nSystem time : 0.0004 seconds slow of NTP time\nReference ID : 00000000 ()\nSystem time : 0.0000 seconds (unsynchronised)"}
+    - {id: C2, t: 15, by: B, kind: diagnostic, cmd: "for h in {{good}} {{bad}}; do ssh $h date +%s; done", out: "{{epoch_good}}\n{{epoch_bad}}"}
+    - {id: C3, t: 17, by: B, kind: remediation, cmd: "ssh {{bad}} 'sed -i s/{{ntp_old}}/{{ntp_new}}/ /etc/chrony.conf && systemctl restart chronyd'", out: ""}
+    - {id: C4, t: 23, by: B, kind: diagnostic, cmd: "ssh {{bad}} chronyc tracking | grep 'System time'", out: "System time : {{offset_mid}} seconds slow of NTP time"}
+    - {id: C5, t: 27, by: B, kind: remediation, cmd: "ssh {{bad}} chronyc makestep", out: "200 OK"}
+    - {id: C6, t: 29, by: B, kind: diagnostic, cmd: "ssh {{bad}} chronyc tracking | grep 'System time'", out: "System time : 0.0002 seconds slow of NTP time"}
+  hypotheses:
+    H1: {text: Clock offset on one node, truth: true_cause}
+    H2: {text: Users entering codes late, truth: refuted}
+    H3: {text: Attack using guessed codes, truth: refuted}
+  evidence:
+    - {id: E1, src: [L2, M3], fact: Correct passwords but rejected codes, rules_out: [H3]}
+    - {id: E2, src: [L3, M3], fact: "All rejections come from {{bad}} and none from {{good}}", supports: [H1], rules_out: [H2]}
+    - {id: E3, src: [L1, C1, M4], fact: "{{bad}} was unsynchronised, its time server no longer in service, with a warning {{drift_days}} days earlier", derived: [drift_days], supports: [H1]}
+    - {id: E4, src: [C2], fact: "{{bad}} was {{offset}} seconds behind {{good}}", derived: [offset], supports: [H1]}
+    - {id: E5, src: [M4, C4, M5, L4], fact: "With {{ntp_new}} as source, the clock was still {{offset_mid}} s slow and codes were still rejected"}
+    - {id: E6, src: [C6, M6], fact: "After a step correction, offset near zero and {{ok_rate}}% of codes accepted for 20 minutes", supports: [H1]}
+  interventions:
+    - {id: A1, cmd: [C3], action: Replace time source, result: partially_effective, judged_by: [E5], note: Synchronisation restored; no user benefit yet}
+    - {id: A2, cmd: [C5], action: Step the clock, result: effective, judged_by: [E6]}
+  observed_outcome: Acceptance returned to normal once the clock was stepped.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E2, E3, E4], text: "The clock on {{bad}} had fallen {{offset}} seconds behind after losing its time source, so valid one-time codes checked on that node were treated as out of range."}
+      - {kind: fact, ev: [E1, E2], text: "User error and an attack were excluded: passwords were correct and {{good}} rejected no codes."}
+    resolution:
+      - {kind: fact, ev: [E5], text: "Configuring {{ntp_new}} as the time source did not immediately correct the clock, and rejections continued."}
+      - {kind: fact, ev: [E6], text: "Stepping the clock removed the offset, after which {{bad}} accepted {{ok_rate}}% of codes over 20 minutes."}
+    preventive_action:
+      - {kind: recommendation, ev: [E3, E4], text: "Alert on clock offset and lost time sources on login nodes, and configure several time servers."}
+  parameters:
+    structural:
+      time_dependent_check: {values: [one_time_code, token_not_before, ticket_skew], example: one_time_code, effect: Changes the rejection reason}
+      node_scope: {values: [one_of_two, one_of_many, all_nodes], example: one_of_two, effect: "Changes the failure ratio; all_nodes removes the comparison evidence"}
+    magnitude:
+      offset: {range: [75, 240], example: 96}
+      offset_mid: {derive: "round(offset - 6 * 60 * 0.08333, 1)", example: 66.0}
+      epoch_good: {range: [1900000000, 1900900000], example: 1900512396}
+      epoch_bad: {derive: "epoch_good - offset", example: 1900512300}
+      drift_days: {range: [10, 60], example: 34}
+      ok_rate: {range: [96, 99], example: 98}
+    identity:
+      good: {pattern: idp-X, example: idp-a}
+      bad: {pattern: idp-X, example: idp-b}
+      ntp_old: {pattern: ntpN.corp.example, example: ntp1.corp.example}
+      ntp_new: {pattern: ntpN.corp.example, example: ntp4.corp.example}
+  constraints: ["good != bad", "offset_mid > 40", "ntp_old != ntp_new"]
+  variants:
+    - {id: V1, change: "Remove C2 and C4, leaving only the lost source and the step", root_cause_status: confirmed, outcome_status: resolved, report_effect: The size of the offset must not be stated}
+    - {id: V2, change: "Remove C6 and M6", root_cause_status: confirmed, outcome_status: unverified, report_effect: '"200 OK" is reported as command acceptance only'}
+  trap: '"200 OK" confirms that the request was accepted, not that logins recovered.'
+
+- id: AUTH-04
+  category: auth_failures
+  title: Gateways reject valid tokens after a signing-key change
+  root_cause_status: confirmed
+  outcome_status: unverified
+  confusable_with: [DB-02, AUTH-03]
+  causal_mechanism: >-
+    The identity provider starts signing tokens with a new key. Some gateways still hold a cached key set
+    without it, so they reject genuine tokens. The caches are flushed, but nobody records failure rates
+    afterwards before the record ends.
+  symptoms: [Valid sessions rejected, failures depend on the gateway, no wrong passwords, onset at a key change]
+  logs:
+    - {id: L1, t: -6, host: "{{idp}}", svc: idp, lvl: INFO, msg: "signing key now {{kid_new}}, {{kid_old}} retired"}
+    - {id: L2, t: 0, host: "{{gw_bad}}", svc: gateway, lvl: WARN, msg: "401 token rejected: no key matches kid={{kid_new}}"}
+    - {id: L3, t: 1, host: "{{gw_ok}}", svc: gateway, lvl: INFO, msg: "key set refreshed keys=[{{kid_new}}]"}
+  conversation:
+    - {id: M1, t: 5, by: A, act: report_symptom, say: "wave of 401s, {{pct401}}% of api calls. credentials attack?"}
+    - {id: M2, t: 9, by: B, act: refute, say: "these are tokens {{idp}} issued minutes ago, signature checks out against its current key"}
+    - {id: M3, t: 15, by: B, act: share_finding, say: "{{n_stale}} of {{n_gw}} gateways only know {{kid_old}}. key cache there lives {{ttl_h}}h"}
+    - {id: M4, t: 21, by: B, act: report_action, say: "flushed the cache on all {{n_gw}}"}
+    - {id: M5, t: 22, by: A, act: premature_claim, say: "great, should be sorted then. heading into a meeting"}
+  commands:
+    - {id: C1, t: 8, by: B, kind: diagnostic, cmd: "tokenctl verify sample.jwt --issuer {{idp}}", out: "signature valid kid={{kid_new}}"}
+    - {id: C2, t: 13, by: B, kind: diagnostic, cmd: "gwctl keys list --all | sort | uniq -c", out: "{{n_stale}} {{kid_old}}\n{{n_fresh}} {{kid_new}}"}
+    - {id: C3, t: 20, by: B, kind: remediation, cmd: "gwctl keys flush --all", out: "flush sent to {{n_gw}} gateways"}
+  hypotheses:
+    H1: {text: Stale key cache on some gateways, truth: true_cause}
+    H2: {text: Forged or stolen tokens, truth: refuted}
+  evidence:
+    - {id: E1, src: [M1, L2], fact: "{{pct401}}% of API calls rejected because no key matched"}
+    - {id: E2, src: [L1], fact: "Signing moved from {{kid_old}} to {{kid_new}} six minutes before onset", supports: [H1]}
+    - {id: E3, src: [C1, M2], fact: A rejected token verifies against the current key, rules_out: [H2]}
+    - {id: E4, src: [C2, M3], fact: "{{n_stale}} of {{n_gw}} gateways hold only {{kid_old}}, cached for {{ttl_h}} hours", supports: [H1]}
+    - {id: E5, src: [C3, M4], fact: "Flush sent to all {{n_gw}} gateways"}
+    - {id: E6, absent: true, src: [], fact: No key listing or 401 rate recorded after the flush}
+  interventions:
+    - {id: A1, cmd: [C3], action: Flush key caches, result: unverified, judged_by: [E6]}
+  observed_outcome: Unknown. The flush was issued, but nothing was measured afterwards.
+  ground_truth:
+    root_cause:
+      - {kind: fact, ev: [E2, E3, E4], text: "After {{idp}} began signing with {{kid_new}}, {{n_stale}} of {{n_gw}} gateways were still using a cached copy of the retired key and turned away genuine tokens."}
+    resolution:
+      - {kind: fact, ev: [E5], text: "A key-cache flush was issued to all {{n_gw}} gateways."}
+      - {kind: unknown, ev: [E6], text: "Whether it restored access is unverified, since no error rate or key listing was recorded afterwards."}
+    preventive_action:
+      - {kind: recommendation, ev: [E6], text: "Check the current rate of 401 responses and the keys held by each gateway before closing the incident."}
+      - {kind: recommendation, ev: [E2, E4], text: "Publish new keys well before use, keep the old key valid for longer than the cache lifetime, and have gateways refresh when they meet an unknown key."}
+  parameters:
+    structural:
+      trust_material: {values: [jwt_signing_key, saml_certificate, internal_ca], example: jwt_signing_key, effect: Changes the rejection message}
+      verification: {values: [missing, confirmed, still_failing], example: missing, effect: "Directly sets the outcome to unverified, resolved or unresolved"}
+    magnitude:
+      n_gw: {range: [8, 20], example: 12}
+      n_stale: {range: [3, 7], example: 5}
+      n_fresh: {derive: "n_gw - n_stale", example: 7}
+      pct401: {derive: "round(100 * n_stale / n_gw)", example: 42}
+      ttl_h: {values: [6, 12, 24], example: 12}
+    identity:
+      idp: {pattern: name-idp, example: staff-idp}
+      kid_old: {pattern: kNNNN, example: k2025}
+      kid_new: {pattern: kNNNN, example: k2031}
+      gw_bad: {pattern: api-gw-NN, example: api-gw-03}
+      gw_ok: {pattern: api-gw-NN, example: api-gw-08}
+  constraints: ["n_stale < n_gw", "kid_old != kid_new", "gw_bad != gw_ok"]
+  variants:
+    - {id: V1, change: "Add a key listing showing all gateways on the new key and 401s at baseline", root_cause_status: confirmed, outcome_status: resolved, report_effect: The flush is credited}
+    - {id: V2, change: "Add a listing in which two gateways did not process the flush", root_cause_status: confirmed, outcome_status: partially_resolved, report_effect: "Sent does not mean applied; residual gateways are named"}
+  trap: '"Should be sorted" and "flush sent" are the only closing signals, and neither is verification.'
+
+- id: AUTH-05
+  category: auth_failures
+  title: Failed administrator logins of uncertain origin
+  root_cause_status: unconfirmed
+  outcome_status: recovered_unattributed
+  confusable_with: [AUTH-01, AUTH-02]
+  causal_mechanism: >-
+    An administrator account collects many failures from a shared VPN address, then the attempts stop before
+    anyone acts. The owner recalls some mistyped logins but not that many. The VPN session records that would
+    identify the user have been overwritten, so accident and misuse both remain possible.
+  symptoms: [Burst of failures on one privileged account, shared internal address, no success, attempts end without intervention]
+  logs:
+    - {id: L1, t: 0, host: "{{host}}", svc: sshd, lvl: WARN, msg: "Failed password for {{admin}} from {{vpn_ip}}"}
+    - {id: L2, t: "last_min", host: "{{host}}", svc: sshd, lvl: WARN, msg: "Failed password for {{admin}} from {{vpn_ip}} (repeated, total {{fails}})"}
+    - {id: L3, t: "last_min + gap", host: dir-01, svc: directory, lvl: INFO, msg: "account disabled {{admin}} by secops"}
+  conversation:
+    - {id: M1, t: "last_min + 3", by: A, act: report_symptom, say: "{{fails}} failed logins on {{admin}} from {{vpn_ip}}, inside {{last_min}} min"}
+    - {id: M2, t: "last_min + 5", by: B, act: share_finding, say: "that's the shared vpn exit, a couple of hundred people sit behind it"}
+    - {id: M3, t: "last_min + gap + 1", by: B, act: report_action, say: "disabled the account as a precaution"}
+    - {id: M4, t: "last_min + gap + 20", by: A, act: share_finding, say: "owner says they fumbled the password a few times around then, but nowhere near {{fails}}"}
+    - {id: M5, t: "last_min + gap + 30", by: B, act: caveat, say: "vpn session table only goes back an hour or so, already overwritten. can't tie it to a person"}
+    - {id: M6, t: "last_min + gap + 34", by: A, act: caveat, say: "also the last try was {{gap}} min before we disabled it, so it had stopped anyway"}
+  commands:
+    - {id: C1, t: "last_min + 4", by: A, kind: diagnostic, cmd: "ssh {{host}} grep -cE 'Accepted .* for {{admin}} from {{vpn_ip}}' /var/log/auth.log", out: "0"}
+    - {id: C2, t: "last_min + gap", by: B, kind: remediation, cmd: "dirctl disable {{admin}}", out: "disabled"}
+    - {id: C3, t: "last_min + gap + 28", by: B, kind: diagnostic, cmd: "vpnctl sessions --exit {{vpn_ip}} --around first-failure", out: "no records (retention exceeded)"}
+  hypotheses:
+    H1: {text: The owner mistyped the password or a client retried it, truth: open}
+    H2: {text: Another person or a compromised device behind the VPN tried to log in, truth: open}
+  evidence:
+    - {id: E1, src: [L1, L2, M1], fact: "{{fails}} failures on {{admin}} within {{last_min}} minutes from {{vpn_ip}}"}
+    - {id: E2, src: [C1], fact: "No successful login on {{host}} from that address"}
+    - {id: E3, src: [M2], fact: Address shared by about two hundred VPN users, inconclusive: [H1, H2]}
+    - {id: E4, src: [M4], fact: "Owner admits a few errors but not {{fails}}", inconclusive: [H1, H2]}
+    - {id: E5, src: [C3, M5], fact: VPN session records overwritten, inconclusive: [H1, H2]}
+    - {id: E6, src: [L2, L3, M6], fact: "Attempts ended {{gap}} minutes before the account was disabled"}
+    - {id: E7, src: [C2, M3], fact: Account disabled as a precaution}
+  interventions:
+    - {id: A1, cmd: [C2], action: Disable account, result: unattributable, judged_by: [E6]}
+  observed_outcome: Attempts had already stopped; the account remains disabled and the origin is unknown.
+  ground_truth:
+    root_cause:
+      - {kind: unknown, ev: [E3, E5], text: "The root cause is unconfirmed: the address is shared, and the records that could identify the user no longer exist."}
+      - {kind: hypothesis, ev: [E4], text: "Repeated mistakes by the owner could explain part of the activity, though the owner disputes the number."}
+      - {kind: hypothesis, ev: [E3, E4], text: "An unauthorised attempt by someone else on the VPN cannot be excluded."}
+    resolution:
+      - {kind: fact, ev: [E6, E7], text: "{{admin}} was disabled as a precaution, but the attempts had ended {{gap}} minutes earlier, so this did not stop them."}
+      - {kind: fact, ev: [E2], text: "No successful login from {{vpn_ip}} was found on {{host}}."}
+    preventive_action:
+      - {kind: recommendation, ev: [E5], text: "Extend VPN session retention so that activity can be traced to a user."}
+      - {kind: recommendation, ev: [E1, E3], text: "Require multi-factor authentication and a dedicated access path for administrator accounts."}
+  parameters:
+    structural:
+      owner_statement: {values: [partial_admission, full_admission, denial, unreachable], example: partial_admission, effect: "full_admission with a matching count moves the status to partially_confirmed"}
+      stop_order: {values: [before_action, after_action], example: before_action, effect: "after_action makes the outcome resolved while the cause stays open"}
+    magnitude:
+      fails: {range: [40, 200], example: 86}
+      last_min: {range: [6, 20], example: 11}
+      gap: {range: [7, 25], example: 9}
+    identity:
+      admin: {pattern: adm-name, example: adm-kestrel}
+      host: {pattern: bastion-NN, example: bastion-02}
+      vpn_ip: {pattern: 10.99.0.N, example: 10.99.0.4}
+  constraints: ["gap > 5"]
+  variants:
+    - {id: V1, change: "Session records survive and map to the owner's laptop, which has a saved old password", root_cause_status: confirmed, outcome_status: recovered_unattributed, report_effect: Benign cause confirmed; the action is still not credited}
+    - {id: V2, change: "Attempts continue until the account is disabled and then cease", root_cause_status: unconfirmed, outcome_status: resolved, report_effect: The action is effective although the origin is unknown}
+  trap: The action follows the end of the attempts, so sequence matters more than presence.
+

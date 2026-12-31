@@ -1,0 +1,193 @@
+{
+  "status": "completed",
+  "scope": "stratified synthetic held-out test subset, not the full 300-row test split",
+  "seed": 42,
+  "review_seed": 43,
+  "cases_per_family_configuration": 2,
+  "selected": [
+    {
+      "incident_id": "INC_00002",
+      "scenario_id": "AUTH-01",
+      "configuration": "V2"
+    },
+    {
+      "incident_id": "INC_01495",
+      "scenario_id": "DISK-01",
+      "configuration": "V2"
+    },
+    {
+      "incident_id": "INC_01390",
+      "scenario_id": "DB-01",
+      "configuration": "V1"
+    },
+    {
+      "incident_id": "INC_01170",
+      "scenario_id": "NET-05",
+      "configuration": "V2"
+    },
+    {
+      "incident_id": "INC_00093",
+      "scenario_id": "DISK-01",
+      "configuration": "V1"
+    },
+    {
+      "incident_id": "INC_00666",
+      "scenario_id": "DB-01",
+      "configuration": "V2"
+    },
+    {
+      "incident_id": "INC_00678",
+      "scenario_id": "DB-01",
+      "configuration": "base"
+    },
+    {
+      "incident_id": "INC_01077",
+      "scenario_id": "DISK-01",
+      "configuration": "base"
+    },
+    {
+      "incident_id": "INC_00882",
+      "scenario_id": "NET-05",
+      "configuration": "V1"
+    },
+    {
+      "incident_id": "INC_00214",
+      "scenario_id": "CPU-03",
+      "configuration": "V2"
+    },
+    {
+      "incident_id": "INC_01221",
+      "scenario_id": "CPU-03",
+      "configuration": "base"
+    },
+    {
+      "incident_id": "INC_00998",
+      "scenario_id": "DISK-01",
+      "configuration": "base"
+    },
+    {
+      "incident_id": "INC_00706",
+      "scenario_id": "NET-05",
+      "configuration": "V2"
+    },
+    {
+      "incident_id": "INC_01122",
+      "scenario_id": "NET-05",
+      "configuration": "base"
+    },
+    {
+      "incident_id": "INC_00324",
+      "scenario_id": "AUTH-01",
+      "configuration": "V1"
+    },
+    {
+      "incident_id": "INC_01007",
+      "scenario_id": "AUTH-01",
+      "configuration": "V2"
+    },
+    {
+      "incident_id": "INC_00554",
+      "scenario_id": "DISK-01",
+      "configuration": "V2"
+    },
+    {
+      "incident_id": "INC_00360",
+      "scenario_id": "CPU-03",
+      "configuration": "V1"
+    },
+    {
+      "incident_id": "INC_00391",
+      "scenario_id": "AUTH-01",
+      "configuration": "base"
+    },
+    {
+      "incident_id": "INC_00309",
+      "scenario_id": "NET-05",
+      "configuration": "V1"
+    },
+    {
+      "incident_id": "INC_01193",
+      "scenario_id": "CPU-03",
+      "configuration": "base"
+    },
+    {
+      "incident_id": "INC_00989",
+      "scenario_id": "NET-05",
+      "configuration": "base"
+    },
+    {
+      "incident_id": "INC_00369",
+      "scenario_id": "AUTH-01",
+      "configuration": "base"
+    },
+    {
+      "incident_id": "INC_01076",
+      "scenario_id": "AUTH-01",
+      "configuration": "V1"
+    },
+    {
+      "incident_id": "INC_01062",
+      "scenario_id": "CPU-03",
+      "configuration": "V2"
+    },
+    {
+      "incident_id": "INC_00064",
+      "scenario_id": "DISK-01",
+      "configuration": "V1"
+    },
+    {
+      "incident_id": "INC_00062",
+      "scenario_id": "DB-01",
+      "configuration": "V2"
+    },
+    {
+      "incident_id": "INC_00327",
+      "scenario_id": "CPU-03",
+      "configuration": "V1"
+    },
+    {
+      "incident_id": "INC_00920",
+      "scenario_id": "DB-01",
+      "configuration": "V1"
+    },
+    {
+      "incident_id": "INC_00027",
+      "scenario_id": "DB-01",
+      "configuration": "base"
+    }
+  ],
+  "test_sha256": "31477be58935a9d7e55f832d2b6973053d61cff57bc80483b11a0fe593389e08",
+  "test_audit_sha256": "bb4a2bb3f17d7577580f7cada0fe1a79b6f7ba7d500825880716c94224c4907a",
+  "training_manifest_sha256": "491ff8dd4352fbdf261fa73397f43e2dda1122c8c6f33024b9ca0ff9fb828305",
+  "best_epoch": 1,
+  "checkpoint_config_sha256": "f8045e716db6684883b20b6274c39cf59e6e84c148542d33c6d01de7574b6b18",
+  "checkpoint_weights_sha256": {
+    "model.safetensors": "bb8f72bf109695def6eba95f18986962c02f221daedd73ac0a2a100e2a4a7059"
+  },
+  "flan_base_revision": "0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab",
+  "flan": {
+    "precision": "fp32",
+    "input_limit": 1024,
+    "max_new_tokens": 192,
+    "do_sample": false,
+    "num_beams": 1,
+    "batch_size": 4,
+    "max_observed_input_tokens": 714
+  },
+  "qwen": {
+    "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+    "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+    "dtype": "torch.float16",
+    "max_new_tokens": 768,
+    "do_sample": false,
+    "prompt_suffix": "\n\nWrite a concise incident report of no more than 150 words.\n\nUse exactly these three headings:\nRoot cause:\nResolution:\nPreventive action:\n\nWrite one short paragraph per heading.\nDo not include a title, introduction, or incident metadata.\nDo not repeat the timeline.\nDo not convert relative timestamps to absolute times.\nDo not invent facts or measurements.\nPreserve uncertainty where evidence is insufficient.\nDistinguish attempted actions from verified recovery.\n"
+  },
+  "gpu": "Tesla T4",
+  "versions": {
+    "torch": "2.14.1+cu130",
+    "transformers": "4.57.6"
+  },
+  "all_models_receive_source_only": true,
+  "review": "row-wise randomized A/B/C; score before revealing key",
+  "elapsed_seconds": 265.0
+}

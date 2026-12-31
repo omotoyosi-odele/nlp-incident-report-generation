@@ -1,0 +1,3 @@
+# Archive of the original academic project
+
+This directory preserves the original files, data, figures, Streamlit dashboard and credits as they existed before the revised experiment. The original README and dependency file are retained for provenance. Its 300-row corpus, random split, short token limits and reported historical scores are superseded by the scenario-disjoint experiment at the repository root. The dashboard's reference fallback is not live model inference; it is not part of the selected drafting system. Do not mix these archived datasets with the revised evaluation. The archive is not maintained as a runnable product.

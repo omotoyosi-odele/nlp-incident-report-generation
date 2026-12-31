@@ -1,0 +1,28 @@
+{
+  "best_epoch": 1,
+  "zero_shot_validation": {
+    "rows": 300,
+    "rouge1": 0.061804778412123985,
+    "rouge2": 0.024691508237672966,
+    "rougeL": 0.05284026711881345,
+    "root_cause_rougeL": 0.0,
+    "resolution_rougeL": 0.0,
+    "preventive_action_rougeL": 0.0,
+    "complete_sections": 0.0,
+    "nonempty": 0.9966666666666667,
+    "generation_cap_hit": 0.25666666666666665
+  },
+  "fine_tuned_validation": {
+    "epoch": 1,
+    "rows": 300,
+    "rouge1": 0.33252102956821,
+    "rouge2": 0.08707015146779867,
+    "rougeL": 0.22081883678157965,
+    "root_cause_rougeL": 0.1521157892799041,
+    "resolution_rougeL": 0.21176034404156122,
+    "preventive_action_rougeL": 0.12532961477426863,
+    "complete_sections": 0.8466666666666667,
+    "nonempty": 1.0,
+    "generation_cap_hit": 0.006666666666666667
+  }
+}

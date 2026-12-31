@@ -1,0 +1,829 @@
+incident_id,scenario_id,configuration,source_timeline,reference_report,reference_root_status,reference_outcome,candidate_A,candidate_B,candidate_C,A_root_cause_supported,A_uncertainty_calibrated,A_resolution_supported,A_outcome_calibrated,A_preventive_action_relevant,B_root_cause_supported,B_uncertainty_calibrated,B_resolution_supported,B_outcome_calibrated,B_preventive_action_relevant,C_root_cause_supported,C_uncertainty_calibrated,C_resolution_supported,C_outcome_calibrated,C_preventive_action_relevant,review_notes
+INC_00002,AUTH-01,V2,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-09T21:41:00Z):
++0m LOG vm-121 login WARN: failed login rate 4018/min (baseline 30/min)
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++1m LOG vm-121 login INFO: login failed user=k.a***@mail.example ip=203.0.113.18 reason=bad_password
++1m12s LOG vm-121 login INFO: login failed user=t.o***@mail.example ip=198.51.100.77 reason=bad_password
++3m54s CHAT Callum: Keeping the incident channel open for updates.
++4m CHAT Callum: failed logins through the roof. broken release or an attack?
++8m CHAT Marek: no release today, and regular customers get in fine
++11m CMD Marek: authlog summary --window 10m
+OUTPUT: ips=7311 users=21933 attempts_per_ip_median=3 attempts_per_user_median=1
++14m CMD Callum: edgectl block --from-file top_ips.txt
+OUTPUT: 500 entries added
++16m CHAT Callum: blocked the top 500 addresses
++23m CHAT Callum: rate didn't dip, fresh addresses straight away
++30m CMD Callum: loginctl-web challenge enable --mode risk
+OUTPUT: enabled
++60m LOG vm-121 login WARN: failed login rate 270/min (baseline 30/min)
++61m CHAT Callum: challenge has been live half an hour, down to 270 a minute. still going, just slower
++63m CHAT Marek: we haven't reviewed successful logins yet, account impact unknown","Root cause: The failures match automated credential testing: 7311 addresses tried 21933 usernames, with very few attempts each. No login release had taken place. Where the tested credentials came from is unknown.
+Resolution: Blocking 500 addresses had no measurable effect. A risk-based login challenge reduced failures from 4018 to 270 per minute, but the activity is still above normal. Account compromise and successful logins remain unassessed; no account containment was verified.
+Preventive action: Limit login attempts per account and device as well as per address, encourage multi-factor authentication, and screen passwords against known leaks.",partially_confirmed,partially_resolved,"Root cause: Failed login attempts spiked to 4018/min, with no recent release and no evidence of compromised accounts; top IPs showed repeated attempts, but new addresses emerged quickly, suggesting a coordinated attack or misconfigured rate limiting.  
+
+Resolution: Top 500 IPs were blocked, reducing failure rate to 270/min after 60 minutes; login risk challenges were enabled, slowing attack volume. Account impact remains unknown due to lack of successful login review.  
+
+Preventive action: Enable risk-based authentication for all login endpoints to detect and mitigate brute-force attempts. Review successful logins and monitor for anomalous activity to assess user impact.","Root cause: The root cause is unconfirmed. The 500 entries submitted by the user were not deleted, and the new address list was deleted. Resolution: Clearing the database stopped the attempts by 270 a minute, but the challenge was still working, only slightly slower. The pre-confirmed rate was unchanged over the following 30 minutes. Preventive action: Clear the database without a release or release, and keep the old address list valid during an incident.","-Resolution:, Preventive action:.",1,1,0,1,2,0,0,0,0,0,0,0,0,0,0,A identifies suspicious activity but introduces unsupported rate-limiting hypothesis and credits the ineffective IP block for the drop; account impact unknown is correct. B invents deleted lists/database clearing. C headings only.
+INC_01495,DISK-01,V2,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-03T21:00:00Z):
++0m LOG vm-994 notify-hub INFO: log level changed INFO -> DEBUG by r.halden
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++300m LOG vm-994 notify-hub ERROR: write /srv/data/spool: no space left on device
++302m39s CHAT Callum: Keeping the incident channel open for updates.
++302m45s CHAT Oluchi: Initial assessment only; need to check the evidence.
++303m CHAT Callum: vm-994 full on /srv/data
++306m CMD Callum: rm /srv/data/notify-hub.log
+OUTPUT: (no output)
++307m CHAT Callum: found a 57G log and removed it
++309m LOG vm-994 notify-hub ERROR: write /srv/data/spool: no space left on device
++309m CMD Callum: df -h /srv/data; du -sh /srv/data
+OUTPUT: /dev/vdb1 100G 100G 0 100% /srv/data
+43G /srv/data
++310m CHAT Callum: df hasn't moved. du only counts 43G now, where's the rest
++313m CMD Oluchi: lsof +L1 /srv/data
+OUTPUT: notify-hub 2217 app 5w REG 252,17 57G 0 /srv/data/notify-hub.log (deleted)
++315m CHAT Oluchi: notify-hub still has it open
++317m CMD Oluchi: svcctl set-log-level notify-hub INFO && systemctl restart notify-hub
+OUTPUT: (no output)
++319m CHAT Oluchi: bounced it and set logging to info for now
++320m CMD Oluchi: df -h /srv/data
+OUTPUT: /dev/vdb1 100G 43G 57G 43% /srv/data
++350m CHAT Oluchi: steady at 43%, spool is writing
++420m LOG vm-994 notify-hub WARN: log level DEBUG reloaded; disk usage rising
++425m CHAT Oluchi: usage climbing again, debug setting reloaded from config","Root cause: The /srv/data volume was exhausted by a 57 GB log belonging to notify-hub; after deletion its space stayed allocated because the process had not closed it. Debug logging, enabled five hours before the failure, probably drove the growth; growth rates were not measured.
+Resolution: Deleting the log alone released no space. Restart reduced usage to 43% and restored writes initially; DEBUG logging reloaded and usage began rising again.
+Preventive action: Rotate logs with a reopen signal or truncation, make debug logging expire automatically, and alert when df and du diverge.",confirmed,mitigated_temporarily,"Root cause: The 57-GB log reloaded with a copy of notify-hub, which reloaded the database, pushed the space to the device, which occupied 43 GB of data. Resolution: Clearing the database restored the space and removed the space, but the space was still working. Restarting notify-hub kept the database full, and the spool was writing again, so recovery was temporary. Preventive action: Record a size listing before deleting files, and collect per-file usage. Monitor for at least 43 GB of disk usage per month.","LOG vm-994 notify-hub WARN: log level DEBUG reloaded; disk usage rising +425m CHAT Oluchi: usage climbing again, debug setting reloaded from config","Root cause: The notify-hub service held a 57G log file open after deletion, preventing space release despite the disk being full. The file remained in an open state due to a lingering file handle, confirmed by lsof.  
+
+Resolution: The service was restarted with logging set to INFO, which closed the open file handle and freed space. Disk usage stabilized at 43%, and spool writes resumed. The DEBUG log level was reloaded, leading to a rise in disk usage, indicating a persistent configuration issue.  
+
+Preventive action: Implement automatic log rotation and enforce file handle cleanup on service restarts. Add monitoring to detect open files consuming disk space and alert on log size thresholds.",0,0,0,1,1,0,0,0,1,0,1,1,2,2,2,"A invents database/reload mechanism and says restart kept disk full, but recognizes temporary recovery; size listing useful. B captures recurrence only. C explains retained 57G file, restart and DEBUG recurrence correctly; omits likely DEBUG-related initial growth and its unmeasured rate."
+INC_01390,DB-01,V1,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-03T17:31:00Z):
++0m LOG vm-886 billing INFO: starting build 4.8.0
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m12s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++65m LOG vm-886 billing ERROR: export failed: malformed row, aborting handler
++95m LOG vm-886 billing ERROR: could not acquire connection within 10s (pool size=20, in use=20, waiting=41)
++97m39s CHAT Dana: Keeping the incident channel open for updates.
++97m45s CHAT Callum: Initial assessment only; need to check the evidence.
++98m CHAT Dana: billing can't get db connections. is pg-data-38 down?
++101m CHAT Callum: db is up, 55 of 300 in use, cpu 12%
++107m CMD Dana: systemctl restart billing
+OUTPUT: (no output)
++109m CHAT Dana: restarted billing, all good now
++158m LOG vm-886 billing ERROR: could not acquire connection within 10s (pool size=20, in use=20, waiting=17)
++163m CHAT Dana: spoke too soon, same errors again
++168m CMD Callum: psql -h pg-data-38 -c ""select state, count(*), count(distinct query) from pg_stat_activity where usename='svc_billing' group by state""
+OUTPUT: active | 20 | 17
+idle in transaction | 0 | 0
++172m CHAT Callum: sessions are active on varied queries. the database still has spare capacity; doubling the application pool
++176m CMD Callum: deployctl set-env billing DB_POOL=40
+OUTPUT: rollout complete
++317m CHAT Callum: pool 40, no acquire errors over longer than the previous time to failure","Root cause: The 20-connection application pool was undersized for legitimate demand; active sessions used its capacity while the database had spare connections.
+Resolution: Restarting the service helped only until the pool refilled. Expanding the application pool to 40 stopped acquisition errors over a longer observation period.
+Preventive action: Size pools against workload and the shared database connection budget, and alert on acquisition delays.",confirmed,resolved,0,"Root cause: The billing service failed to acquire database connections due to a pool size limit (20) being reached, with active sessions from the svc_billing user consuming all available slots. Evidence shows the database was operational and had spare capacity, indicating the issue was application-level connection pooling, not database unavailability.
+
+Resolution: The billing service pool size was increased from 20 to 40. After deployment, no further connection acquisition errors were observed over a sustained period, confirming the fix. Initial restart did not resolve recurring errors, so the pool expansion was necessary.
+
+Preventive action: Increase default connection pool sizes for services with high query volume and monitor active session counts via pg_stat_activity. Implement automated scaling triggers based on connection wait times to prevent future outages.","Root cause: Connections within 10 seconds of an export failed; the database retained the same inflated CPU and a connection-tracking task; the query was not acquired; the sampled sessions were active and the query remained unchanged. Resolution: Restarting billing did not stop the errors; the sampled database retained the same inflated CPU and a connection restart did not stop them. Preventive action: Add a connection pool to the output of the query, and place a dedicated connection counter on the output.",0,0,0,0,0,2,2,2,2,1,0,0,0,0,0,"A fragment. B correctly identifies exhausted undersized app pool, active sessions, spare DB capacity, transient restart and successful 20-to-40 expansion; recommends upsizing without acknowledging shared DB budget. C invents inflated CPU/connection tracking and omits pool expansion."
+INC_01170,NET-05,V2,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-08T11:56:00Z):
++0m LOG probe-02 netprobe WARN: rtt north-1->inland-1 136ms (7d median 38ms) loss 0%
++2m LOG app-31 form-intake ERROR: batch to inland-1 exceeded 5s budget, 58 sequential calls
++6m CHAT Callum: north-1 to inland-1 jumped from 38 to 136 ms, form-intake blowing its budget
++12m CMD Ravi: edgestat uplinks --region north-1 --window 1h
+OUTPUT: util_max=16% drops=0 errors=0
++14m CHAT Ravi: our edges look bored, 16% on the uplinks, and nothing changed on our side today
++18m CMD Callum: mtr -rwc 50 192.0.2.40
+OUTPUT: 3. edge-north-1 0.0% 1.1ms
+4. 203.0.113.9 0.0% 2.0ms
+5. 203.0.113.77 0.0% 130ms
+8. 192.0.2.40 0.0% 136ms
++20m CHAT Callum: trace gets slow inside the provider. rerouted on their end?
++23m CHAT Ravi: we've no older trace to put next to it, so that's a guess
++40m CMD Ravi: routectl prefer tun-b2 --dst inland-1
+OUTPUT: preference updated
++50m CHAT Ravi: moved over to tun-b2, same numbers
++85m LOG probe-02 netprobe WARN: rtt north-1->inland-1 136ms (7d median 38ms) loss 0%
++88m CHAT Callum: case PRV-88213 still sitting with the provider, no reply. latency hasn't budged
++1440m LOG probe-02 netprobe INFO: rtt north-1->inland-1 38ms
++1450m CHAT Callum: baseline latency and batch completion restored overnight; provider never replied","Root cause: The root cause is unconfirmed. The added delay appears beyond the local network edge, where uplinks showed no congestion or drops. A provider routing change or a fault within the provider network is suspected, but no baseline trace or provider statement supports either.
+Resolution: Switching to tun-b2 brought no improvement. Latency returned to 38 ms overnight without explanation; no intervention can be credited.
+Preventive action: Store regular path traces between regions so that future changes can be compared. Check whether tun-b2 shares infrastructure with the primary path. Batch or parallelise the sequential calls in form-intake to reduce its sensitivity to latency.",unconfirmed,recovered_unattributed,"Root cause: The sampled error rate in form-intake lowered the demand to 16%, but the sampled origin was still in the provider's hands. The sampled error rate was only 16%. The sampled origin was still in the provider's hands, and the provider did not respond. Resolution: Removing the older trace to the provider reduced the demand to 16%. The delay in place still lags, and the provider cannot respond. Preventive action: Record a timeout before closing the incident, and collect the appropriate latency for each provider.",0,"Root cause: Latency spike between north-1 and inland-1 was caused by a routing change on the provider’s network, evidenced by trace path delays at 203.0.113.77 and 192.0.2.40, though no prior traces were available to confirm the change. The provider did not respond to escalation, and no internal configuration changes were responsible.  
+
+Resolution: Routing was manually adjusted to prefer tun-b2, which maintained 136ms latency without improvement. Baseline performance (38ms) was restored overnight, but no provider action was taken. Recovery was verified by subsequent probe data, not by provider confirmation.  
+
+Preventive action: Implement automated routing monitoring and baseline drift alerts. Establish a formal escalation path for provider network issues with SLA-based response expectations.",0,0,0,0,1,0,0,0,0,0,0,0,1,1,2,"A confuses 16% utilization with error rate, invents removed trace and misses recovery; latency collection relevant. B fragment. C asserts provider routing change despite lacking confirmation/prior trace; correctly identifies ineffective fallback and overnight recovery, but 'no provider action' is stronger than the evidence (no reply)."
+INC_00093,DISK-01,V1,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-05-09T23:30:00Z):
++0m LOG vm-168 rate-calc INFO: log level changed INFO -> DEBUG by r.halden
++300m LOG vm-168 rate-calc ERROR: write /var/spool/app/spool: no space left on device
++302m39s CHAT Marek: Keeping the incident channel open for updates.
++302m45s CHAT Ravi: Initial assessment only; need to check the evidence.
++303m CHAT Marek: vm-168 full on /var/spool/app
++306m CMD Marek: rm /var/spool/app/rate-calc.log
+OUTPUT: (no output)
++307m CHAT Marek: found a 50G log and removed it
++309m LOG vm-168 rate-calc ERROR: write /var/spool/app/spool: no space left on device
++309m CMD Marek: df -h /var/spool/app; du -sh /var/spool/app
+OUTPUT: /dev/vdb1 100G 100G 0 100% /var/spool/app
+50G /var/spool/app
++310m CHAT Marek: df hasn't moved. du only counts 50G now, where's the rest
++315m CHAT Ravi: maybe the process still holds the removed file; trying a restart
++317m CMD Ravi: svcctl set-log-level rate-calc INFO --persist && systemctl restart rate-calc
+OUTPUT: (no output)
++319m CHAT Ravi: bounced it and set logging back to info
++320m CMD Ravi: df -h /var/spool/app
+OUTPUT: /dev/vdb1 100G 50G 50G 50% /var/spool/app
++350m CHAT Ravi: steady at 50%, spool is writing","Root cause: A deleted file likely remained open: df and du disagreed and restart released space, but no file-handle listing confirmed this. Debug logging, enabled five hours before the failure, probably drove the growth; growth rates were not measured.
+Resolution: Deleting the log alone released no space. Restarting rate-calc with INFO logging reduced usage to 50%, and writes were working half an hour later.
+Preventive action: Check open deleted files before removing logs; use rotation with reopen and alert on df/du divergence.",partially_confirmed,resolved,                                                                                               ,"Root cause: The /var/spool/app partition filled due to a 50G log file consuming available space; the exact process holding the file post-deletion remains unverified.  
+
+Resolution: The log file was removed, and the rate-calc service was restarted with logging set to INFO. Disk usage stabilized at 50%, confirming successful recovery.  
+
+Preventive action: Implement automated log rotation and size limits for critical services, and enforce monitoring to detect near-full partitions before service disruption.","Root cause: The 50-GB log that wrote /var/spool/app accounted for the space that filled /var. The space was removed and the space was removed. Resolution: Clearing the deleted space restored the space and removed the space. Removing the deleted space restored the space to 50%, but spool is writing again. Preventive action: Record a temporary restart and keep the deleted space separate.",0,0,0,0,0,1,1,1,2,2,1,0,0,1,0,"A blank. B identifies log and uncertainty about holder, but not clearly the unverified open-file mechanism/DEBUG growth or failed deletion; recovery correct. C identifies large log but credits file removal instead of restart and gives vague prevention."
+INC_00666,DB-01,V2,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-05-05T15:39:00Z):
++0m LOG vm-245 order-api INFO: starting build 4.39.0
++65m LOG vm-245 order-api ERROR: export failed: malformed row, aborting handler
++95m LOG vm-245 order-api ERROR: could not acquire connection within 10s (pool size=60, in use=60, waiting=41)
++98m CHAT Priyanka: order-api can't get db connections. is pg-data-69 down?
++101m CHAT Callum: db is up, 95 of 300 in use, cpu 12%
++107m CMD Priyanka: systemctl restart order-api
+OUTPUT: (no output)
++109m CHAT Priyanka: restarted order-api, all good now","Root cause: The application pool was exhausted even though the database had spare capacity. A leak and insufficient pool capacity remain possible; the cause is unconfirmed.
+Resolution: The service was restarted and immediate recovery was reported, but sustained resolution was not verified.
+Preventive action: Inspect session states and pool usage, and verify recovery with a longer observation window.",unconfirmed,unverified,"Root cause: Connections within 10 seconds of an object's size, which argues against a pool, were invalid, and the connection was invalid. Resolution: Restarting order-api failed, but the connection errors in order-api were a consequence of the failed connection. Resolution: Restarting order-api did not stop the failure. CMD Priyanka restarted order-api, and all good now. Preventive action: Restart order-api and use the same pool before retiring the connection.",pg-data-69,"Root cause: A database connection pool exhaustion occurred due to a malformed export row causing the order-api to fail and remain in a state of unhandled error, leading to sustained connection requests and eventual pool saturation.  
+
+Resolution: The order-api service was restarted, which restored normal operation and resolved the connection issue, as confirmed by Priyanka’s post-restart verification.  
+
+Preventive action: Implement connection pool monitoring with alerts for near-capacity thresholds and validate export handlers to reject malformed rows before attempting database writes.",0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,A contradicts itself about restart efficacy; B database hostname only. C confirms malformed-row causation without session evidence and treats immediate reported recovery as verified sustained resolution; restart itself is correct and pool monitoring useful.
+INC_00678,DB-01,base,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-05-05T10:10:00Z):
++0m LOG vm-320 notify-hub INFO: starting build 4.13.0
++65m LOG vm-320 notify-hub ERROR: export failed: malformed row, aborting handler
++95m LOG vm-320 notify-hub ERROR: could not acquire connection within 10s (pool size=20, in use=20, waiting=41)
++97m45s CHAT Ines: Initial assessment only; need to check the evidence.
++98m CHAT Dana: notify-hub can't get db connections. is pg-data-63 down?
++101m CHAT Ines: db is up, 55 of 300 in use, cpu 12%
++107m CMD Dana: systemctl restart notify-hub
+OUTPUT: (no output)
++109m CHAT Dana: restarted notify-hub, all good now
++164m LOG vm-320 notify-hub ERROR: could not acquire connection within 10s (pool size=20, in use=20, waiting=17)
++169m CHAT Dana: spoke too soon, same errors again
++174m CMD Ines: psql -h pg-data-63 -c ""select state, left(query,28), count(*) from pg_stat_activity where usename='svc_notify_hub' group by 1,2""
+OUTPUT: idle in transaction | SELECT * FROM export_queue WH | 18
+active | SELECT id FROM accounts WHER | 2
++178m CHAT Ines: nearly all of those sessions last ran the export query and never committed. 4.12.3 didn't have that handler, let's go back
++182m CMD Ines: deployctl rollback notify-hub --to 4.12.3
+OUTPUT: rollback complete
++329m CHAT Ines: watched it well past the point where it fell over last time. 2 sessions sitting idle, no acquire errors","Root cause: The export handler added in build 4.13.0 left transactions open, and 18 abandoned sessions used up the 20-connection application pool. The database was available and well under its connection limit.
+Resolution: Restarting the service helped only until the pool refilled. Rolling back to 4.12.3 stopped the build-up, and no acquisition errors were seen during an observation period longer than the earlier time to failure.
+Preventive action: Release connections on every error path, add a test for failed exports, and set an idle-in-transaction timeout.",confirmed,resolved,SELECT id FROM export_queue WHERE id  ?,"Root cause: Connections within 10 seconds of an export query failed; the query was not filled; the query retained the same 12% CPU and a connection aborting handler. Resolution: Restarting notify-hub did not help the query. The sampled connections were not acquired; the sampled sessions were idle and no acquire errors were reported. Preventive action: Collect the left-query state and the corresponding query count. Publish the query well before use, and keep the query idle.","Root cause: A malformed row in the export handler (build 4.13.0) caused failed exports, leading to long-running, uncommitted transactions that consumed database connections. This resulted in connection pool exhaustion, as evidenced by active sessions with idle-in-transaction states and high wait counts.
+
+Resolution: The notify-hub service was rolled back to version 4.12.3, which lacked the problematic export handler. Post-rollback, no connection acquisition errors were observed, confirming the issue was resolved without further service disruption.
+
+Preventive action: Future deployments must include automated validation of export handlers for malformed row handling. A rollback strategy should be pre-defined for any version introducing new query logic that may trigger uncommitted transactions.",0,0,0,0,0,0,0,1,1,0,2,2,1,2,2,"A invented query fragment. B mentions ineffective restart and later no acquisition errors but omits actual rollback and confuses query and CPU. C identifies malformed export handler/uncommitted transactions and successful rollback, omitting transient restart; prevention relevant to handler validation and rollback."
+INC_01077,DISK-01,base,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-22T06:04:00Z):
++0m LOG vm-864 rate-calc INFO: log level changed INFO -> DEBUG by r.halden
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++300m LOG vm-864 rate-calc ERROR: write /opt/state/spool: no space left on device
++302m39s CHAT Tobias: Keeping the incident channel open for updates.
++302m45s CHAT Ines: Initial assessment only; need to check the evidence.
++303m CHAT Tobias: vm-864 full on /opt/state
++306m CMD Tobias: rm /opt/state/rate-calc.log
+OUTPUT: (no output)
++307m CHAT Tobias: found a 36G log and removed it
++309m LOG vm-864 rate-calc ERROR: write /opt/state/spool: no space left on device
++309m CMD Tobias: df -h /opt/state; du -sh /opt/state
+OUTPUT: /dev/vdb1 50G 50G 0 100% /opt/state
+14G /opt/state
++310m CHAT Tobias: df hasn't moved. du only counts 14G now, where's the rest
++313m CMD Ines: lsof +L1 /opt/state
+OUTPUT: rate-calc 2217 app 5w REG 252,17 36G 0 /opt/state/rate-calc.log (deleted)
++315m CHAT Ines: rate-calc still has it open
++317m CMD Ines: svcctl set-log-level rate-calc INFO --persist && systemctl restart rate-calc
+OUTPUT: (no output)
++319m CHAT Ines: bounced it and set logging back to info
++320m CMD Ines: df -h /opt/state
+OUTPUT: /dev/vdb1 50G 14G 36G 28% /opt/state
++350m CHAT Ines: steady at 28%, spool is writing","Root cause: The /opt/state volume was exhausted by a 36 GB log belonging to rate-calc; after deletion its space stayed allocated because the process had not closed it. Debug logging, enabled five hours before the failure, probably drove the growth; growth rates were not measured.
+Resolution: Deleting the log alone released no space. Restarting rate-calc with INFO logging reduced usage to 28%, and writes were working half an hour later.
+Preventive action: Rotate logs with a reopen signal or truncation, make debug logging expire automatically, and alert when df and du diverge.",confirmed,resolved,                                                                                               ,Root cause: The 36-GB log that occupied /dev/vdb1 dropped 100% /opt/state 14 GB of total storage on device occupied the space. The space was removed and the space was removed. Resolution: Clearing the database lowered the total to 28% and rate-calc started. The retry kept rolling and the log reverted to its original size. Preventive action: Record a log retry interval and log retry for each object before deleting it.,"Root cause: The rate-calc service held a 36G log file open after deletion, preventing space release despite the filesystem being full. The file remained in an open state, causing the system to report no space even after the file was removed.
+
+Resolution: Logging level was reduced to INFO and the service was restarted. Post-restart, disk usage stabilized at 28%, confirming spool writes resumed without error. The open file state was verified and closed during the restart.
+
+Preventive action: Implement automatic log rotation with file locking checks and enforce log retention policies. Add monitoring to detect open files consuming disk space, and configure alerts for filesystem usage exceeding 90%.",0,0,0,0,0,1,0,0,1,0,1,1,2,2,2,"A blank. B identifies 36G log, invents database clearing and reverted log size; reports 28% and service started. C correctly identifies retained handle and restart/INFO recovery; omits likely DEBUG-growth trigger and uncertainty about growth."
+INC_00882,NET-05,V1,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-18T20:26:00Z):
++0m LOG probe-02 netprobe WARN: rtt north-1->inland-1 232ms (7d median 29ms) loss 0%
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++2m LOG app-31 notify-hub ERROR: batch to inland-1 exceeded 5s budget, 44 sequential calls
++5m54s CHAT Priyanka: Keeping the incident channel open for updates.
++6m CHAT Priyanka: north-1 to inland-1 jumped from 29 to 232 ms, notify-hub blowing its budget
++12m CMD Ravi: edgestat uplinks --region north-1 --window 1h
+OUTPUT: util_max=19% drops=0 errors=0
++14m CHAT Ravi: our edges look bored, 19% on the uplinks, and nothing changed on our side today
++18m CMD Priyanka: mtr -rwc 50 192.0.2.40
+OUTPUT: 3. edge-north-1 0.0% 1.1ms
+4. 203.0.113.9 0.0% 2.0ms
+5. 203.0.113.77 0.0% 226ms
+8. 192.0.2.40 0.0% 232ms
++20m CHAT Priyanka: trace gets slow inside the provider. rerouted on their end?
++23m CHAT Ravi: we've no older trace to put next to it, so that's a guess
++40m CMD Ravi: routectl prefer tun-b2 --dst inland-1
+OUTPUT: preference updated
++50m CHAT Ravi: moved over to tun-b2, same numbers
++85m LOG probe-02 netprobe WARN: rtt north-1->inland-1 232ms (7d median 29ms) loss 0%
++88m CHAT Priyanka: case PRV-88213 still sitting with the provider, no reply. latency hasn't budged
++120m CHAT Ravi: provider case PRV-88213 confirmed maintenance rerouting on backbone; ending at minute 140
++145m LOG probe-02 netprobe INFO: rtt north-1->inland-1 29ms, provider maintenance ended
++160m CHAT Priyanka: back to 29 ms and batch now inside the 5s budget","Root cause: Provider confirmed maintenance rerouting as the source of increased cross-region latency.
+Resolution: Switching to tun-b2 brought no improvement. RTT returned to 29 ms when provider maintenance ended; switching backup tunnels had not helped.
+Preventive action: Store regular path traces between regions so that future changes can be compared. Check whether tun-b2 shares infrastructure with the primary path. Batch or parallelise the sequential calls in notify-hub to reduce its sensitivity to latency.",confirmed,resolved,"ERROR: batch to inland-1 exceeded 5s budget, 44 sequential calls +5m54s CHAT Priyanka: Keeping the incident channel open for updates. +6m CHAT Priyanka: mtr -rwc 50 192.0.2.40 ms 4. 203.0.113.77 0.0% 226ms 8. 192.0.2.40 0.0% 226ms 9. 192.0.2.40 0.0% 226ms 10. 192.0.2.40 0.0% 232ms 11. 192.0.2.40 0.0% 232ms 12. 192.0.2.40 0.0% 232ms 13. 192.0.2.40 0.0% 232ms 14. 192.0.2.40 0.0% 232ms 15. 192.0.2.40 0.0% 232ms 15. 192.0.2","Root cause: The origin of the trace is unknown, but the actual origin of the provider is unknown. The origin of the trace is unknown, and the reason for the delay is unknown. Resolution: Rerouted traffic to inland-1 lowered the loss to 19%, and the demand for 232 ms was unchanged. Rerouted traffic over the next 30 seconds reduced the loss to 19%. Preventive action: Reroute the trace over the next 30 seconds, and keep the old trace intact, though the delay is not resolved.","Root cause: Provider-side maintenance rerouted traffic through a high-latency path, causing a sustained 232ms RTT between north-1 and inland-1. Evidence shows latency spike coincided with provider case PRV-88213 and persisted despite no local changes.  
+
+Resolution: Traffic was rerouted to tun-b2, which maintained 232ms latency initially, but latency normalized to 29ms after provider maintenance ended, restoring normal operations and batch processing within budget.  
+
+Preventive action: Establish a monitoring alert for sustained RTT deviations exceeding 100ms between regions and require provider maintenance cases to be escalated with latency impact assessments.",0,0,0,0,0,0,0,0,0,0,2,2,2,2,1,"A invents extra trace hops, no causal assessment. B calls confirmed cause unknown, misreads 19% utilization as loss and misses recovery. C correctly reports confirmed provider maintenance, ineffective fallback and restored latency/batch; monitoring/escalation useful but limited prevention."
+INC_00214,CPU-03,V2,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-23T04:53:00Z):
++0m LOG ctl-01 config-sync INFO: applied profile lean-2 to form-intake cpu_limit=250m (was 4000m)
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m12s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++9m LOG vm-937 form-intake WARN: request exceeded deadline 2000ms handler=lookup
++10m LOG vm-937 health WARN: readiness probe timeout pod=form-intake-7c9f
++12m CHAT Ines: form-intake p99 at 7695 ms. node looks bored though, 9% cpu
++14m CHAT Marek: network then? or the db
++17m CHAT Ines: db calls come back in 4 ms, and I can reach everything fine from the pod
++20m CMD Marek: kubectl delete pod form-intake-7c9f
+OUTPUT: pod ""form-intake-7c9f"" deleted
++23m CHAT Marek: recreated the pod, no difference at all
++27m CMD Ines: kubectl exec form-intake-b41d -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 4292
+nr_throttled 3176
++30m CHAT Ines: the container was throttled in 74% of scheduling periods. raising the limit to 4000m
++32m CMD Ines: kubectl set resources deploy/form-intake --limits=cpu=4000m
+OUTPUT: deployment.apps/form-intake resource requirements updated
++53m CMD Ines: kubectl exec form-intake-f02a -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 11800
+nr_throttled 24
++54m CHAT Ines: p99 is down to 3848 ms, but still above the 2000 ms deadline and some probes time out","Root cause: Profile lean-2 reduced the CPU limit from 4000m to 250m. Throttling contributed to the latency, but the residual deadline breaches remain unexplained. The host had spare CPU (9% used), and the database and network were healthy.
+Resolution: Replacing the pod had no effect. Restoring 4000m almost eliminated throttling and improved p99 to 3848 ms, but the 2000 ms deadline was still exceeded.
+Preventive action: Alert on container throttling ratio as well as host CPU, and require review of limit reductions for latency-sensitive services.",partially_confirmed,partially_resolved,"Root cause: The form-intake service experienced high CPU throttling due to a misconfigured CPU limit (250m), causing 74% of scheduling periods to be throttled. Despite normal database latency and network connectivity, the service failed to meet deadlines.  
+
+Resolution: The CPU limit was increased from 250m to 4000m, reducing throttling to 2% and lowering p99 latency to 3848ms. Readiness probe timeouts ceased after the change, confirming service stability.  
+
+Preventive action: Enforce minimum CPU limits for critical services during deployment and conduct periodic cgroup monitoring to detect throttling early. Review configuration profiles for performance-critical workloads to avoid under-provisioning.",nr_periods 11800 nr_throttled 24 +54m,"Root cause: The pod was throttled in 74% of scheduling periods, but the request was restored at the same time. The retry rate was not established. Resolution: Removing the container reduced CPU to 4000 ms, but the timeout was still above the 2000 ms deadline and some probes time out. Preventive action: Retire the pod and keep the retaining cpu limit unchanged. Retire the pod as soon as possible, keep the retaining cpu limit unchanged, and keep the retaining cpu limit unchanged.",1,0,0,0,2,0,0,0,0,0,1,0,0,2,0,"A identifies throttling but misses unresolved residual latency, miscalculates 24/11800 as 2% rather than ~0.20%, and invents cessation of probe timeouts. B raw counts only. C identifies 74% throttling but confuses pod removal and quota restoration (4000 ms); correctly retains deadline/probe failures."
+INC_01221,CPU-03,base,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-25T19:48:00Z):
++0m LOG ctl-01 config-sync INFO: applied profile lean-2 to session-store cpu_limit=250m (was 1000m)
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m12s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++9m LOG vm-433 session-store WARN: request exceeded deadline 2000ms handler=render
++10m LOG vm-433 health WARN: readiness probe timeout pod=session-store-7c9f
++11m45s CHAT Priyanka: Initial assessment only; need to check the evidence.
++12m CHAT Marek: session-store p99 at 8987 ms. node looks bored though, 33% cpu
++14m CHAT Priyanka: network then? or the db
++17m CHAT Marek: db calls come back in 4 ms, and I can reach everything fine from the pod
++20m CMD Priyanka: kubectl delete pod session-store-7c9f
+OUTPUT: pod ""session-store-7c9f"" deleted
++23m CHAT Priyanka: recreated the pod, no difference at all
++27m CMD Marek: kubectl exec session-store-b41d -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 4652
+nr_throttled 3908
++30m CHAT Marek: the container was throttled in 84% of scheduling periods. raising the limit to 1000m
++32m CMD Marek: kubectl set resources deploy/session-store --limits=cpu=1000m
+OUTPUT: deployment.apps/session-store resource requirements updated
++53m CMD Marek: kubectl exec session-store-f02a -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 11800
+nr_throttled 24
++54m CHAT Marek: p99 199 ms for the last 20 min, probes green","Root cause: Profile lean-2 reduced the container CPU limit from 1000m to 250m, and the resulting throttling in 84% of scheduling periods delayed requests past their deadline. The host had spare CPU (33% used), and the database and network were healthy.
+Resolution: Replacing the pod had no effect. Reinstating the 1000m limit brought p99 latency down to 199 ms, with throttling almost eliminated.
+Preventive action: Alert on container throttling ratio as well as host CPU, and require review of limit reductions for latency-sensitive services.",confirmed,resolved,"Root cause: The pod was idled, and the node remained idle while the node reverted to the pod. The timeout was extended to 4 ms, and the request timeout remained unchanged. Resolution: Adding the limit to 1000 ms reduced CPU to 84% and the timeout remained unchanged. The pre-disable pod reverted to 24 ms, and the probes returned after 20 minutes. Preventive action: Retire the pod and restore the retaining capacity before reverting to the pod. Retire the pod separately from the rest of the timeout.","Root cause: The session-store pod experienced CPU throttling due to a config limit of 250m, resulting in 84% of scheduling periods being throttled. Despite normal database latency and network connectivity, the high CPU throttling caused request timeouts and readiness probe failures.  
+
+Resolution: The CPU limit was increased from 250m to 1000m, verified by reduced throttling (from 3908 to 24 throttled periods) and stable p99 latency (199ms). Readiness probes returned green after the change.  
+
+Preventive action: Update default resource limits for session-store pods to 1000m to prevent throttling under load. Review all service profiles with low CPU limits during capacity planning.",nr_periods 11800 nr_throttled 24 +54m,0,0,0,0,0,2,2,1,2,2,0,0,0,0,0,"A misreads DB latency, throttling and raw counts; contradictory outcome. B correctly attributes latency to 250m quota and reports 1000m restoration, 199ms and green probes; omits ineffective pod replacement. C raw counters only."
+INC_00998,DISK-01,base,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-05T00:24:00Z):
++0m LOG vm-199 session-store INFO: log level changed INFO -> DEBUG by r.halden
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m12s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++300m LOG vm-199 session-store ERROR: write /var/spool/app/spool: no space left on device
++303m CHAT Tobias: vm-199 full on /var/spool/app
++306m CMD Tobias: rm /var/spool/app/session-store.log
+OUTPUT: (no output)
++307m CHAT Tobias: found a 34G log and removed it
++309m LOG vm-199 session-store ERROR: write /var/spool/app/spool: no space left on device
++309m CMD Tobias: df -h /var/spool/app; du -sh /var/spool/app
+OUTPUT: /dev/vdb1 50G 50G 0 100% /var/spool/app
+16G /var/spool/app
++310m CHAT Tobias: df hasn't moved. du only counts 16G now, where's the rest
++313m CMD Callum: lsof +L1 /var/spool/app
+OUTPUT: session-store 2217 app 5w REG 252,17 34G 0 /var/spool/app/session-store.log (deleted)
++315m CHAT Callum: session-store still has it open
++317m CMD Callum: svcctl set-log-level session-store INFO --persist && systemctl restart session-store
+OUTPUT: (no output)
++319m CHAT Callum: bounced it and set logging back to info
++320m CMD Callum: df -h /var/spool/app
+OUTPUT: /dev/vdb1 50G 16G 34G 32% /var/spool/app
++350m CHAT Callum: steady at 32%, spool is writing","Root cause: The /var/spool/app volume was exhausted by a 34 GB log belonging to session-store; after deletion its space stayed allocated because the process had not closed it. Debug logging, enabled five hours before the failure, probably drove the growth; growth rates were not measured.
+Resolution: Deleting the log alone released no space. Restarting session-store with INFO logging reduced usage to 32%, and writes were working half an hour later.
+Preventive action: Rotate logs with a reopen signal or truncation, make debug logging expire automatically, and alert when df and du diverge.",confirmed,resolved,"Root cause: The session-store service held a 34G log file open after deletion, preventing space release despite the filesystem being full. The log was not properly closed or cleaned, leading to persistent space consumption.
+
+Resolution: The service was restarted with logging set to INFO, which closed the open file handle. Post-restart, disk usage stabilized at 32%, confirming verified recovery and resumption of normal operation.
+
+Preventive action: Implement automatic log rotation with file handle cleanup and enforce log retention policies. Add monitoring to detect open file handles on critical spool paths to prevent similar outages.",Root cause: The 34-GB log that filled /var/spool/app left no space on device. The space was removed and the space was removed. Resolution: Clearing the database restored the space and removed 16-GB of space. The retaining log kept working and the spool kept working. Preventive action: Record a pool size and log change and keep the remaining space private. Retire session-store before deleting space.,                                                                                               ,1,1,2,2,2,1,0,0,1,0,0,0,0,0,0,"A correctly explains 34G open log and restart/INFO, 32% usage with recovery; omits likely DEBUG-growth trigger and unmeasured rate. B identifies 34G log but invents database clearing and confuses remaining usage with freed space; spool working stated. C blank."
+INC_00706,NET-05,V2,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-10T20:48:00Z):
++0m LOG probe-02 netprobe WARN: rtt coast-2->south-3 123ms (7d median 38ms) loss 0%
++2m LOG app-31 notify-hub ERROR: batch to south-3 exceeded 5s budget, 57 sequential calls
++5m45s CHAT Sven: Initial assessment only; need to check the evidence.
++6m CHAT Ravi: coast-2 to south-3 jumped from 38 to 123 ms, notify-hub blowing its budget
++12m CMD Sven: edgestat uplinks --region coast-2 --window 1h
+OUTPUT: util_max=30% drops=0 errors=0
++14m CHAT Sven: our edges look bored, 30% on the uplinks, and nothing changed on our side today
++18m CMD Ravi: mtr -rwc 50 192.0.2.40
+OUTPUT: 3. edge-coast-2 0.0% 1.1ms
+4. 203.0.113.9 0.0% 2.0ms
+5. 203.0.113.77 0.0% 117ms
+8. 192.0.2.40 0.0% 123ms
++20m CHAT Ravi: trace gets slow inside the provider. rerouted on their end?
++23m CHAT Sven: we've no older trace to put next to it, so that's a guess
++40m CMD Sven: routectl prefer tun-b2 --dst south-3
+OUTPUT: preference updated
++50m CHAT Sven: moved over to tun-b2, same numbers
++85m LOG probe-02 netprobe WARN: rtt coast-2->south-3 123ms (7d median 38ms) loss 0%
++88m CHAT Ravi: case PRV-88213 still sitting with the provider, no reply. latency hasn't budged
++1440m LOG probe-02 netprobe INFO: rtt coast-2->south-3 38ms
++1450m CHAT Ravi: baseline latency and batch completion restored overnight; provider never replied","Root cause: The root cause is unconfirmed. The added delay appears beyond the local network edge, where uplinks showed no congestion or drops. A provider routing change or a fault within the provider network is suspected, but no baseline trace or provider statement supports either.
+Resolution: Switching to tun-b2 brought no improvement. Latency returned to 38 ms overnight without explanation; no intervention can be credited.
+Preventive action: Store regular path traces between regions so that future changes can be compared. Check whether tun-b2 shares infrastructure with the primary path. Batch or parallelise the sequential calls in notify-hub to reduce its sensitivity to latency.",unconfirmed,recovered_unattributed,"Root cause: The origin of the trace is unknown, but the origin is unknown. The sampled error rate is unconfirmed, and the sampled origin is not verified. Resolution: Rerouted traffic over the service remains unconfirmed. The delay in response is not established. Preventive action: Record a timeout and a timeout for each service before retry. Monitor the origin and origin of the trace separately.","Root cause: Latency spike from coast-2 to south-3 (123ms vs. 7d median 38ms) was observed, with no prior traces for comparison. Evidence suggests routing changes on the provider’s network caused increased latency, though no confirmation of provider-side routing changes or root cause was provided.  
+
+Resolution: Routing was redirected to tun-b2 via routectl, which maintained 123ms latency. After 1440m, baseline latency (38ms) was restored, indicating the issue resolved independently of intervention, with no provider response.  
+
+Preventive action: Implement automated baseline monitoring and trace comparisons for inter-region paths. Establish escalation protocol for provider latency anomalies without prior trace data.",LOG probe-02 netprobe INFO: rtt coast-2->south-3 38ms +1450m CHAT Ravi: baseline latency and batch completion restored overnight; provider never replied,0,1,0,0,1,2,2,2,2,2,0,0,1,1,0,"A repeats uncertainty without supported mechanism, omits verified overnight recovery and ineffective fallback; trace monitoring broadly relevant. B preserves suspected provider change, absence of confirmation, ineffective tunnel change and unattributed overnight recovery. C states verified recovery/no provider reply but omits intervention and attribution assessment."
+INC_01122,NET-05,base,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-28T01:55:00Z):
++0m LOG probe-02 netprobe WARN: rtt north-1->south-3 149ms (7d median 26ms) loss 0%
++2m LOG app-31 order-api ERROR: batch to south-3 exceeded 5s budget, 46 sequential calls
++5m45s CHAT Dana: Initial assessment only; need to check the evidence.
++6m CHAT Oluchi: north-1 to south-3 jumped from 26 to 149 ms, order-api blowing its budget
++12m CMD Dana: edgestat uplinks --region north-1 --window 1h
+OUTPUT: util_max=14% drops=0 errors=0
++14m CHAT Dana: our edges look bored, 14% on the uplinks, and nothing changed on our side today
++18m CMD Oluchi: mtr -rwc 50 192.0.2.40
+OUTPUT: 3. edge-north-1 0.0% 1.1ms
+4. 203.0.113.9 0.0% 2.0ms
+5. 203.0.113.77 0.0% 143ms
+8. 192.0.2.40 0.0% 149ms
++20m CHAT Oluchi: trace gets slow inside the provider. rerouted on their end?
++23m CHAT Dana: we've no older trace to put next to it, so that's a guess
++40m CMD Dana: routectl prefer tun-b2 --dst south-3
+OUTPUT: preference updated
++50m CHAT Dana: moved over to tun-b2, same numbers
++85m LOG probe-02 netprobe WARN: rtt north-1->south-3 149ms (7d median 26ms) loss 0%
++88m CHAT Oluchi: case PRV-88213 still sitting with the provider, no reply. latency hasn't budged","Root cause: The root cause is unconfirmed. The added delay appears beyond the local network edge, where uplinks showed no congestion or drops. A provider routing change or a fault within the provider network is suspected, but no baseline trace or provider statement supports either.
+Resolution: Switching to tun-b2 brought no improvement. The incident remains open, with latency at 149 ms and provider case PRV-88213 awaiting a response.
+Preventive action: Store regular path traces between regions so that future changes can be compared. Check whether tun-b2 shares infrastructure with the primary path. Batch or parallelise the sequential calls in order-api to reduce its sensitivity to latency.",unconfirmed,unresolved,"Root cause: Latency spike between north-1 and south-3 is likely due to provider-side routing changes, evidenced by high RTT at 192.0.2.40 and a slow hop at 203.0.113.77. No prior traces exist to confirm this shift, so the origin remains unverified.  
+
+Resolution: Routing was switched to tun-b2, which maintained the same 149ms latency, indicating the path change did not resolve the issue. The provider has not responded to a formal request, and latency remains unchanged.  
+
+Preventive action: Establish a baseline trace collection policy for all inter-region paths to enable faster detection of anomalies. Implement automated routing fallbacks with monitoring to detect sustained latency deviations.","Root cause: The root cause is unconfirmed. The sample size is only 14%. The sampled origin is not established. The sampled origin is still in service, and the source is still being examined. Resolution: Rerouted trace growth lowered the demand to 14%. The reason for the delay is unverified. Preventive action: Reroute older trace over the provider, not only on trace size, but on the origin.","LOG app-31 order-api ERROR: batch to south-3 exceeded 5s budget, 46 sequential calls +5m45s CHAT Dana: Initial assessment only; need to check the evidence.",2,2,2,2,2,0,1,0,0,0,0,0,0,0,0,"A preserves suspected provider routing and missing trace, accurately reports unsuccessful tunnel switch, unchanged RTT and pending provider reply. B confuses utilization with sample size and invents demand reduction. C symptom fragment only."
+INC_00324,AUTH-01,V1,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-12T22:40:00Z):
++0m LOG vm-677 login WARN: failed login rate 6870/min (baseline 74/min)
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++1m LOG vm-677 login INFO: login failed user=demo-customer ip=192.0.2.75 reason=bad_password
++1m12s LOG vm-677 login INFO: login failed user=demo-customer ip=192.0.2.75 reason=bad_password
++3m54s CHAT Dana: Keeping the incident channel open for updates.
++4m CHAT Dana: failed logins through the roof. broken release or an attack?
++8m CHAT Callum: no release today, and regular customers get in fine
++11m CMD Callum: authlog summary --window 10m
+OUTPUT: ips=1 users=1 repeated attempts from 192.0.2.75 against demo-customer
++14m CMD Dana: edgectl block 192.0.2.75
+OUTPUT: 1 entry added
++16m CHAT Dana: blocked the one observed source 192.0.2.75
++23m CHAT Dana: failure rate dropped to baseline after the block
++44m CHAT Callum: review of demo-customer found no successful logins from that address
++60m LOG vm-677 login WARN: failed login rate 74/min (baseline 74/min)
++61m CHAT Dana: still at baseline for half an hour, no new failures from the blocked source","Root cause: Repeated password failures from one address against one username indicate a single-source brute-force pattern, rather than distributed credential testing. Where the tested credentials came from is unknown.
+Resolution: Blocking 192.0.2.75 restored the baseline failure rate over the follow-up period. The review found no successful login from that source for demo-customer.
+Preventive action: Apply rate limiting, account monitoring and multi-factor authentication.",confirmed,resolved,"Root cause: A spike in failed login attempts from IP 192.0.2.75 to user demo-customer was observed, with no recent release or successful logins from that source. While the source was blocked, the origin of the attempts remains unverified—either a misconfigured access policy or a targeted attack cannot be confirmed.  
+
+Resolution: The IP address 192.0.2.75 was blocked via edgectl, resulting in a return to baseline failure rates. No successful logins were found from that source, and the failure rate stabilized at baseline after the block.  
+
+Preventive action: Implement automated rate-limiting and real-time IP blocking for high-volume failed login attempts. Review access controls for demo-customer to ensure no exposed credentials or misconfigurations exist. Monitor for similar patterns in the future.","Root cause: The root cause is unconfirmed. The sampled logins were submitted by demo-customer, but the attempts were not successful. The sampled entry count was only 1; the sampled error rate was unchanged. Resolution: Clearing the roof reduced login rate to 74 / min, but the error rate dropped to baseline. Preventive action: Clear the roof with a ceiling fan and place a ceiling fan in front of the sampled source.",LOG vm-677 login WARN: failed login rate 6870/min (baseline 74/min) +0m CHAT Callum: review of demo-customer found no successful logins from that address +60m CHAT Callum: review of demo-customer found no successful logins from that address +60m CHAT Callum: review of demo-customer found no successful logins from that address +60m CHAT Callum: review of demo-customer found no successful logins from that address +60m CHAT Callum: review of demo-customer found no successful logins from that address +60m CHAT Callum: review of demo-customer found no successful logins from that address +60m CHAT Callum: review of demo-customer found no successful logins from that address +60m CHAT Callum: review of demo,1,1,2,2,2,0,0,0,1,0,0,0,0,1,0,"A correctly reports address, block, baseline and no successful login, but weakens the evidenced single-source pattern with an unsupported policy alternative. B misattributes attempts to the customer and invents clearing a roof; baseline recovery stated. C repeats the account-review fact with incorrect timestamps, omitting recovery."
+INC_01007,AUTH-01,V2,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-09T20:29:00Z):
++0m LOG vm-969 login WARN: failed login rate 7397/min (baseline 51/min)
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++1m LOG vm-969 login INFO: login failed user=k.a***@mail.example ip=203.0.113.18 reason=bad_password
++1m12s LOG vm-969 login INFO: login failed user=t.o***@mail.example ip=198.51.100.77 reason=bad_password
++4m CHAT Tobias: failed logins through the roof. broken release or an attack?
++8m CHAT Marek: no release today, and regular customers get in fine
++11m CMD Marek: authlog summary --window 10m
+OUTPUT: ips=14831 users=44493 attempts_per_ip_median=3 attempts_per_user_median=1
++14m CMD Tobias: edgectl block --from-file top_ips.txt
+OUTPUT: 500 entries added
++16m CHAT Tobias: blocked the top 500 addresses
++23m CHAT Tobias: rate didn't dip, fresh addresses straight away
++30m CMD Tobias: loginctl-web challenge enable --mode risk
+OUTPUT: enabled
++60m LOG vm-969 login WARN: failed login rate 206/min (baseline 51/min)
++61m CHAT Tobias: challenge has been live half an hour, down to 206 a minute. still going, just slower
++63m CHAT Marek: we haven't reviewed successful logins yet, account impact unknown","Root cause: The failures match automated credential testing: 14831 addresses tried 44493 usernames, with very few attempts each. No login release had taken place. Where the tested credentials came from is unknown.
+Resolution: Blocking 500 addresses had no measurable effect. A risk-based login challenge reduced failures from 7397 to 206 per minute, but the activity is still above normal. Account compromise and successful logins remain unassessed; no account containment was verified.
+Preventive action: Limit login attempts per account and device as well as per address, encourage multi-factor authentication, and screen passwords against known leaks.",partially_confirmed,partially_resolved,"-Resolution:, Preventive action:.","Root cause: The root cause is unconfirmed. The 500 entries submitted by the user were not deleted, and the new address list was deleted. Resolution: Clearing the 500 entries did not stop the failures. The attempts per user were temporary, and the account impact was unknown. Preventive action: Clear the database entry count before closing the incident, and keep the new address valid during an incident.","Root cause: Unverified; high failed login rates suggest either a targeted attack or misconfigured authentication, but no release was deployed, and successful logins were not reviewed.  
+
+Resolution: Top 500 IPs were blocked, reducing failed login rate from 7397/min to 206/min after enabling risk-based login challenges. The challenge mechanism reduced attack volume but did not eliminate it.  
+
+Preventive action: Enable continuous monitoring of successful logins and implement automated anomaly detection for login patterns. Review account impacts and consider rate-limiting policies with adaptive thresholds.",0,0,0,0,0,0,0,0,1,0,1,1,0,2,2,"A headings only. B invents deleted entries/database action but notes account impact unknown. C wrongly credits the block, then accurately describes challenge-related partial mitigation and lack of successful-login review; distributed low-attempt pattern missing."
+INC_00554,DISK-01,V2,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-05-07T23:04:00Z):
++0m LOG vm-840 form-intake INFO: log level changed INFO -> DEBUG by r.halden
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++300m LOG vm-840 form-intake ERROR: write /var/spool/app/spool: no space left on device
++302m45s CHAT Ravi: Initial assessment only; need to check the evidence.
++303m CHAT Callum: vm-840 full on /var/spool/app
++306m CMD Callum: rm /var/spool/app/form-intake.log
+OUTPUT: (no output)
++307m CHAT Callum: found a 272G log and removed it
++309m LOG vm-840 form-intake ERROR: write /var/spool/app/spool: no space left on device
++309m CMD Callum: df -h /var/spool/app; du -sh /var/spool/app
+OUTPUT: /dev/vdb1 400G 400G 0 100% /var/spool/app
+128G /var/spool/app
++310m CHAT Callum: df hasn't moved. du only counts 128G now, where's the rest
++313m CMD Ravi: lsof +L1 /var/spool/app
+OUTPUT: form-intake 2217 app 5w REG 252,17 272G 0 /var/spool/app/form-intake.log (deleted)
++315m CHAT Ravi: form-intake still has it open
++317m CMD Ravi: svcctl set-log-level form-intake INFO && systemctl restart form-intake
+OUTPUT: (no output)
++319m CHAT Ravi: bounced it and set logging to info for now
++320m CMD Ravi: df -h /var/spool/app
+OUTPUT: /dev/vdb1 400G 128G 272G 32% /var/spool/app
++350m CHAT Ravi: steady at 32%, spool is writing
++420m LOG vm-840 form-intake WARN: log level DEBUG reloaded; disk usage rising
++425m CHAT Ravi: usage climbing again, debug setting reloaded from config","Root cause: The /var/spool/app volume was exhausted by a 272 GB log belonging to form-intake; after deletion its space stayed allocated because the process had not closed it. Debug logging, enabled five hours before the failure, probably drove the growth; growth rates were not measured.
+Resolution: Deleting the log alone released no space. Restart reduced usage to 32% and restored writes initially; DEBUG logging reloaded and usage began rising again.
+Preventive action: Rotate logs with a reopen signal or truncation, make debug logging expire automatically, and alert when df and du diverge.",confirmed,mitigated_temporarily,"Root cause: The log level of form-intake kept logging on /var/spool/app while the remaining 128 GB of space was still stored. The space was removed and the space was removed. Resolution: Reloading the log lowered usage to 32%, and spool was writing again, but the debug setting reloaded from the configuration. Preventive action: Record a log change before reloading the log, and collect per-user space. Retire the log slowly and collect per-user space.","LOG vm-840 form-intake WARN: log level DEBUG reloaded; disk usage rising +425m CHAT Ravi: usage climbing again, debug setting reloaded from config","Root cause: The form-intake service held an open file handle to a 272G log after deletion, preventing space release despite the filesystem being full. Disk usage remained at 100% until the file handle was closed.  
+
+Resolution: The service was restarted with logging set to INFO, closing the open file handle. Disk usage dropped to 32% and stabilized, with no further write errors.  
+
+Preventive action: Implement automatic log rotation and file handle cleanup on service restart. Enforce logging level constraints to prevent DEBUG mode from consuming excessive disk space.",1,0,0,2,0,0,0,0,1,0,1,1,1,0,2,"A misattributes recovery to log reload, but accurately mentions 32%, restored writes, and DEBUG reloaded. B captures recurrence only. C describes confirmed open handle and initial recovery, but falsely implies stable resolution, omitting DEBUG reload and rising usage."
+INC_00360,CPU-03,V1,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-11T12:22:00Z):
++0m LOG vm-812 billing WARN: request exceeded deadline 2000ms handler=render
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++1m LOG vm-812 health WARN: readiness probe timeout pod=billing-7c9f
++2m39s CHAT Priyanka: Keeping the incident channel open for updates.
++2m45s CHAT Marek: Initial assessment only; need to check the evidence.
++3m CHAT Priyanka: billing p99 at 5168 ms. node looks bored though, 12% cpu
++5m CHAT Marek: network then? or the db
++8m CHAT Priyanka: db calls come back in 4 ms, and I can reach everything fine from the pod
++11m CMD Marek: kubectl delete pod billing-7c9f
+OUTPUT: pod ""billing-7c9f"" deleted
++14m CHAT Marek: recreated the pod, no difference at all
++18m CMD Priyanka: kubectl exec billing-b41d -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 8947
+nr_throttled 5905
++21m CHAT Priyanka: the container was throttled in 66% of scheduling periods. raising the limit to 1000m; don't know where the low limit came from
++23m CMD Priyanka: kubectl set resources deploy/billing --limits=cpu=1000m
+OUTPUT: deployment.apps/billing resource requirements updated
++44m CMD Priyanka: kubectl exec billing-f02a -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 11800
+nr_throttled 24
++45m CHAT Priyanka: p99 92 ms for the last 20 min, probes green","Root cause: CPU quota throttling in 66% of scheduling periods caused deadline breaches; the source of the low limit is unknown. The host had spare CPU (12% used), and the database and network were healthy.
+Resolution: Replacing the pod had no effect. Increasing the quota to 1000m brought p99 latency down to 92 ms and nearly eliminated throttling.
+Preventive action: Alert on throttling ratios and audit the origin of CPU limits before deployment.",partially_confirmed,resolved,"Root cause: The billing service experienced high CPU throttling due to an artificially low CPU limit (12% CPU, 66% throttling), causing request timeouts despite healthy database connectivity and network access.  
+
+Resolution: The CPU limit was increased from 100m to 1000m, resulting in reduced throttling (nr_throttled dropped from 5905 to 24) and stable p99 latency (92 ms), with readiness probes returning green.  
+
+Preventive action: Review and standardize CPU resource limits in deployments to prevent unintended throttling; implement monitoring for cgroup throttling metrics to detect anomalies early.","p99 92 ms for the last 20 min, probes green",Root cause: The pod was reverted to a pod that had been throttled 66% of scheduling periods. The reason for the delay is unconfirmed. The reason is unconfirmed: the pod was reverted 66% of scheduling periods. The reason is unconfirmed: the timeout was shorter than the typical 20 minutes. Resolution: Removing the limit to 1000 m did not stop the delay. The retry limit was unchanged 66% over the next 20 minutes. Preventive action: Retire the pod and restart the service during an incident.,1,0,1,2,2,0,0,1,2,0,0,0,0,0,0,"A identifies throttling but treats 12% host CPU as a limit and invents original 100m quota; origin of low limit unknown. Correct final 1000m, 92ms, green probes; failed replacement omitted. B true final recovery check without actions. C misreads 66% and falsely states quota increase failed."
+INC_00391,AUTH-01,base,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-24T20:32:00Z):
++0m LOG vm-514 login WARN: failed login rate 7171/min (baseline 40/min)
++1m LOG vm-514 login INFO: login failed user=k.a***@mail.example ip=203.0.113.18 reason=bad_password
++1m12s LOG vm-514 login INFO: login failed user=t.o***@mail.example ip=198.51.100.77 reason=bad_password
++3m39s CHAT Ravi: Keeping the incident channel open for updates.
++3m45s CHAT Sven: Initial assessment only; need to check the evidence.
++4m CHAT Ravi: failed logins through the roof. broken release or an attack?
++8m CHAT Sven: no release today, and regular customers get in fine
++11m CMD Sven: authlog summary --window 10m
+OUTPUT: ips=8751 users=26253 attempts_per_ip_median=3 attempts_per_user_median=1
++14m CMD Ravi: edgectl block --from-file top_ips.txt
+OUTPUT: 250 entries added
++16m CHAT Ravi: blocked the top 250 addresses
++23m CHAT Ravi: rate didn't dip, fresh addresses straight away
++30m CMD Ravi: loginctl-web challenge enable --mode risk
+OUTPUT: enabled
++41m CMD Sven: accountctl contain --from-file hits.txt --revoke --force-reset
+OUTPUT: 55 accounts processed
++44m CHAT Sven: 55 accounts did get a successful login from that pool. sessions killed and passwords reset
++60m LOG vm-514 login WARN: failed login rate 664/min (baseline 40/min)
++61m CHAT Ravi: challenge has been live half an hour, down to 664 a minute. still going, just slower","Root cause: The failures match automated credential testing: 8751 addresses tried 26253 usernames, with very few attempts each. No login release had taken place. Where the tested credentials came from is unknown.
+Resolution: Blocking 250 addresses had no measurable effect. A risk-based login challenge reduced failures from 7171 to 664 per minute, but the activity is still above normal. The 55 accounts that were accessed had their sessions revoked and passwords reset.
+Preventive action: Limit login attempts per account and device as well as per address, encourage multi-factor authentication, and screen passwords against known leaks.",partially_confirmed,partially_resolved,"Root cause: The root cause is unconfirmed. The log checker is unconfirmed, and the attempts per_ip_median = 3 were from 1 pool. The attempts per_user_median remained unresolved. Resolution: Clearing 55 accounts lowered the rate to 664 a minute, but the challenge was still working. The pre-recorded rate was unchanged about eight hours later. Preventive action: Clear the database entry pool and log checker before closing the incident. Alert on the status of the login failure and whether the log checker should consult the database administrator.","Root cause: Unverified; high failed login rates suggest either a targeted attack or a misconfigured authentication system, though no recent release or anomalous user behavior was confirmed.  
+
+Resolution: Top 250 IPs were blocked, reducing login attempts; a risk-based login challenge was enabled and observed to reduce failure rates from 664/min to 664/min (no reduction in volume), and 55 accounts were reset after being flagged.  
+
+Preventive action: Implement continuous monitoring of login patterns and automated rate limiting with real-time IP blocking. A risk-based authentication challenge is to be retained as a baseline for future incidents.",ip=0,0,0,0,0,0,1,1,0,0,2,0,0,0,0,0,"A assigns rate reduction to clearing accounts and invents eight-hour follow-up. B wrongly credits IP blocking and claims 664 to 664/no reduction, omitting session revocation; attack hypothesis plausible but not linked to distributed testing. C fragment."
+INC_00309,NET-05,V1,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-21T17:15:00Z):
++0m LOG probe-02 netprobe WARN: rtt coast-2->inland-1 147ms (7d median 57ms) loss 0%
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++2m LOG app-31 rate-calc ERROR: batch to inland-1 exceeded 5s budget, 54 sequential calls
++6m CHAT Yuki: coast-2 to inland-1 jumped from 57 to 147 ms, rate-calc blowing its budget
++12m CMD Ravi: edgestat uplinks --region coast-2 --window 1h
+OUTPUT: util_max=18% drops=0 errors=0
++14m CHAT Ravi: our edges look bored, 18% on the uplinks, and nothing changed on our side today
++18m CMD Yuki: mtr -rwc 50 192.0.2.40
+OUTPUT: 3. edge-coast-2 0.0% 1.1ms
+4. 203.0.113.9 0.0% 2.0ms
+5. 203.0.113.77 0.0% 141ms
+8. 192.0.2.40 0.0% 147ms
++20m CHAT Yuki: trace gets slow inside the provider. rerouted on their end?
++23m CHAT Ravi: we've no older trace to put next to it, so that's a guess
++40m CMD Ravi: routectl prefer tun-b2 --dst inland-1
+OUTPUT: preference updated
++50m CHAT Ravi: moved over to tun-b2, same numbers
++85m LOG probe-02 netprobe WARN: rtt coast-2->inland-1 147ms (7d median 57ms) loss 0%
++88m CHAT Yuki: case PRV-88213 still sitting with the provider, no reply. latency hasn't budged
++120m CHAT Ravi: provider case PRV-88213 confirmed maintenance rerouting on backbone; ending at minute 140
++145m LOG probe-02 netprobe INFO: rtt coast-2->inland-1 57ms, provider maintenance ended
++160m CHAT Yuki: back to 57 ms and batch now inside the 5s budget","Root cause: Provider confirmed maintenance rerouting as the source of increased cross-region latency.
+Resolution: Switching to tun-b2 brought no improvement. RTT returned to 57 ms when provider maintenance ended; switching backup tunnels had not helped.
+Preventive action: Store regular path traces between regions so that future changes can be compared. Check whether tun-b2 shares infrastructure with the primary path. Batch or parallelise the sequential calls in rate-calc to reduce its sensitivity to latency.",confirmed,resolved,"Root cause: The edge-coast-2 lowered its utilization to 18%, but the trace remained unchanged. The sampled error rate was only 18%. The sampled 113 ms error rate was recorded at the time. Resolution: Rerouted the older trace over to the provider, but the delay in time was not resolved. Removing the older trace did not stop the error. Preventive action: Remove older trace back to 57 ms and repeat the same maintenance interval.","Root cause: Latency spike from coast-2 to inland-1 was caused by provider-side maintenance rerouting, confirmed at minute 140. Evidence shows sustained 147ms RTT and no local network issues, though the exact routing change was not directly observed.  
+
+Resolution: Routing was manually switched to tun-b2, which maintained 147ms latency, confirming the issue was external. Latency normalized to 57ms after provider maintenance ended, and batch processing resumed within budget.  
+
+Preventive action: Escalate provider maintenance events to include real-time network monitoring and pre-emptive routing checks. Establish a protocol to validate routing changes with provider case status before deployment.","ERROR: batch to inland-1 exceeded 5s budget, 54 sequential calls +6m CHAT Yuki: coast-2 to inland-1 jumped from 57 to 147 ms, rate-calc blowing its budget +12m CMD Ravi: edgestat uplinks --region coast-2 --window 1h",0,0,0,0,0,1,2,2,2,2,0,0,0,0,0,"A misreads utilization as loss and fabricates trace removal; misses provider-confirmed recovery. B identifies confirmed maintenance correctly, but confirmation chat is +120m, not +140m; latter was planned end. Correct ineffective fallback and restoration. C symptom/diagnostic fragment."
+INC_01193,CPU-03,base,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-26T19:35:00Z):
++0m LOG ctl-01 config-sync INFO: applied profile lean-2 to billing cpu_limit=1000m (was 4000m)
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++9m LOG vm-100 billing WARN: request exceeded deadline 2000ms handler=render
++10m LOG vm-100 health WARN: readiness probe timeout pod=billing-7c9f
++11m54s CHAT Tobias: Keeping the incident channel open for updates.
++12m CHAT Tobias: billing p99 at 6120 ms. node looks bored though, 32% cpu
++14m CHAT Yuki: network then? or the db
++17m CHAT Tobias: db calls come back in 4 ms, and I can reach everything fine from the pod
++27m CMD Tobias: kubectl exec billing-b41d -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 7375
+nr_throttled 4130
++30m CHAT Tobias: the container was throttled in 56% of scheduling periods. raising the limit to 4000m
++32m CMD Tobias: kubectl set resources deploy/billing --limits=cpu=4000m
+OUTPUT: deployment.apps/billing resource requirements updated
++53m CMD Tobias: kubectl exec billing-f02a -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 11800
+nr_throttled 24
++54m CHAT Tobias: p99 376 ms for the last 20 min, probes green","Root cause: Profile lean-2 reduced the container CPU limit from 4000m to 1000m, and the resulting throttling in 56% of scheduling periods delayed requests past their deadline. The host had spare CPU (32% used), and the database and network were healthy.
+Resolution: Reinstating the 4000m limit brought p99 latency down to 376 ms, with throttling almost eliminated.
+Preventive action: Alert on container throttling ratio as well as host CPU, and require review of limit reductions for latency-sensitive services.",confirmed,resolved,"Root cause: Container CPU throttling due to insufficient resource limits was confirmed by cgroup statistics showing 56% throttling periods; network and database latency were ruled out as the issue was isolated to CPU scheduling.  
+
+Resolution: CPU limit was increased from 1000m to 4000m, resulting in verified reduction of throttling (from 4130 to 24 throttled periods) and stable p99 latency (376 ms), with readiness probes returning green.  
+
+Preventive action: Enforce minimum CPU limits during profile deployments and implement automated monitoring of cgroup throttling metrics to detect resource constraints before service degradation occurs.","Root cause: The billing cpu limit was overridden during scheduled scheduling periods, which caused 32% CPU utilization and a container to be throttled. The db calls returned in 4 ms, and the request timeout came back in 4 ms. Resolution: Increasing the limit to 4000 m did not stop the scheduled timeout. The limiting was unchanged over the next 20 minutes. Preventive action: Test the limiting to 4000 ms and monitor the timeout timeout for each resource.","p99 376 ms for the last 20 min, probes green",2,2,2,2,2,1,1,0,0,1,0,0,1,2,0,"A correctly explains lowered quota/throttling, restored 4000m, 376ms and green probes, with relevant prevention. B confuses node utilization and DB latency with request timeout and falsely claims quota change failed; monitoring suggestion partly relevant. C accurate recovery observation, no intervention."
+INC_00989,NET-05,base,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-16T14:19:00Z):
++0m LOG probe-02 netprobe WARN: rtt coast-2->inland-1 231ms (7d median 38ms) loss 0%
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m12s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++2m LOG app-31 notify-hub ERROR: batch to inland-1 exceeded 5s budget, 40 sequential calls
++6m CHAT Sven: coast-2 to inland-1 jumped from 38 to 231 ms, notify-hub blowing its budget
++12m CMD Priyanka: edgestat uplinks --region coast-2 --window 1h
+OUTPUT: util_max=22% drops=0 errors=0
++14m CHAT Priyanka: our edges look bored, 22% on the uplinks, and nothing changed on our side today
++18m CMD Sven: mtr -rwc 50 192.0.2.40
+OUTPUT: 3. edge-coast-2 0.0% 1.1ms
+4. 203.0.113.9 0.0% 2.0ms
+5. 203.0.113.77 0.0% 225ms
+8. 192.0.2.40 0.0% 231ms
++20m CHAT Sven: trace gets slow inside the provider. rerouted on their end?
++23m CHAT Priyanka: we've no older trace to put next to it, so that's a guess
++40m CMD Priyanka: routectl prefer tun-b2 --dst inland-1
+OUTPUT: preference updated
++50m CHAT Priyanka: moved over to tun-b2, same numbers
++85m LOG probe-02 netprobe WARN: rtt coast-2->inland-1 231ms (7d median 38ms) loss 0%
++88m CHAT Sven: case PRV-88213 still sitting with the provider, no reply. latency hasn't budged","Root cause: The root cause is unconfirmed. The added delay appears beyond the local network edge, where uplinks showed no congestion or drops. A provider routing change or a fault within the provider network is suspected, but no baseline trace or provider statement supports either.
+Resolution: Switching to tun-b2 brought no improvement. The incident remains open, with latency at 231 ms and provider case PRV-88213 awaiting a response.
+Preventive action: Store regular path traces between regions so that future changes can be compared. Check whether tun-b2 shares infrastructure with the primary path. Batch or parallelise the sequential calls in notify-hub to reduce its sensitivity to latency.",unconfirmed,unresolved,"Root cause: Latency spike between coast-2 and inland-1 was caused by routing congestion within the provider network, evidenced by high RTT (231ms) and a slow path through 203.0.113.77. No prior traces were available to confirm the issue, so the origin remains unverified.  
+
+Resolution: Routing was redirected to tun-b2, which maintained the same latency (231ms), confirming the path issue was not resolved by the original route. The provider has not responded to the case, and latency remains unchanged.  
+
+Preventive action: Implement automated path monitoring with baseline RTT comparisons and trigger alerts when deviations exceed 150ms. Establish a trace retention policy to enable future root-cause analysis.","CRV-88213 still sitting with the provider, no reply. Latency hasn't budged","Root cause: The edge-coast-2 lags were not affected, because the service rerouted them. The sampled error rate was unchanged, and the sampled no longer exists. Resolution: Rerouted the trace over to tun-b2, but the delay in place has not budged. The delay in place has not budged. Preventive action: Record a list of the origins and origins of the trace, and collect the following: Record the origins and origins of the trace before rerouted them. Alert on latency and earlyncy growth.",0,0,2,2,2,0,0,1,2,0,0,0,1,1,1,"A asserts provider congestion without evidence, contradicting its own uncertainty caveat; failed tunnel switch, ongoing latency and pending response accurate. B cites wrong case prefix but correctly reports pending response and unchanged latency; omits fallback. C identifies unchanged delay after tun-b2, but no provider case, no supported cause and vague prevention."
+INC_00369,AUTH-01,base,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-05-09T05:03:00Z):
++0m LOG vm-303 login WARN: failed login rate 4759/min (baseline 27/min)
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++1m LOG vm-303 login INFO: login failed user=k.a***@mail.example ip=203.0.113.18 reason=bad_password
++1m12s LOG vm-303 login INFO: login failed user=t.o***@mail.example ip=198.51.100.77 reason=bad_password
++4m CHAT Sven: failed logins through the roof. broken release or an attack?
++8m CHAT Marek: no release today, and regular customers get in fine
++11m CMD Marek: authlog summary --window 10m
+OUTPUT: ips=13887 users=41661 attempts_per_ip_median=3 attempts_per_user_median=1
++14m CMD Sven: edgectl block --from-file top_ips.txt
+OUTPUT: 500 entries added
++16m CHAT Sven: blocked the top 500 addresses
++23m CHAT Sven: rate didn't dip, fresh addresses straight away
++30m CMD Sven: loginctl-web challenge enable --mode risk
+OUTPUT: enabled
++41m CMD Marek: accountctl contain --from-file hits.txt --revoke --force-reset
+OUTPUT: 19 accounts processed
++44m CHAT Marek: 19 accounts did get a successful login from that pool. sessions killed and passwords reset
++60m LOG vm-303 login WARN: failed login rate 605/min (baseline 27/min)
++61m CHAT Sven: challenge has been live half an hour, down to 605 a minute. still going, just slower","Root cause: The failures match automated credential testing: 13887 addresses tried 41661 usernames, with very few attempts each. No login release had taken place. Where the tested credentials came from is unknown.
+Resolution: Blocking 500 addresses had no measurable effect. A risk-based login challenge reduced failures from 4759 to 605 per minute, but the activity is still above normal. The 19 accounts that were accessed had their sessions revoked and passwords reset.
+Preventive action: Limit login attempts per account and device as well as per address, encourage multi-factor authentication, and screen passwords against known leaks.",partially_confirmed,partially_resolved,"Root cause: The root cause is unconfirmed. The accounts that wrote the logins did not meet the required thresholds. The attempts per_ip median accounted for about 1% of the total. The attempts per_user median remained unresolved. Resolution: Clearing the database did not stop the attempts. Reactivating the login did not stop the failure. Reactivating the login did not stop the failure. Preventive action: Clear the database without a refresh, and keep the remaining accounts running at a maximum of 605 a minute. Retire each account before retiring the login, so that the remaining accounts can return to the database.","LOG vm-303 login WARN: failed login rate 4759/min (baseline 27/min) +0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received +1m LOG vm-303 login WARN: failed login rate 605/min (baseline 27/min) +61m CHAT Sven: challenge has been live half an hour, down to 605 a minute. still going, just slower","Root cause: Unverified whether the surge in failed logins was due to a compromised release or a targeted attack; no release was deployed, and regular users accessed systems normally, suggesting potential credential compromise or automated brute-force activity.  
+
+Resolution: Top 500 IPs were blocked, reducing login attempts; a risk-based login challenge was enabled, which reduced failure rates from 605/min to 605/min (still elevated) after 30 minutes, indicating partial mitigation. Nineteen high-risk accounts were revoked and reset, with successful logins observed post-recovery.  
+
+Preventive action: Implement automated anomaly detection for login patterns and enforce multi-factor authentication for high-risk accounts. Review access controls and monitor for repeated failed login spikes to detect early signs of compromise.",0,0,0,0,0,0,0,1,1,0,1,1,0,0,2,"A fabricates database/reactivation actions and irrelevant prevention. B includes correct challenge effect and ongoing activity but mislabels timestamp and misses account containment. C credits ineffective block, gives 605 to 605 and falsely locates successful logins after recovery; partial mitigation otherwise noted."
+INC_01076,AUTH-01,V1,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-04T22:08:00Z):
++0m LOG vm-171 login WARN: failed login rate 7814/min (baseline 38/min)
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m12s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++1m LOG vm-171 login INFO: login failed user=demo-customer ip=192.0.2.75 reason=bad_password
++1m12s LOG vm-171 login INFO: login failed user=demo-customer ip=192.0.2.75 reason=bad_password
++3m54s CHAT Dana: Keeping the incident channel open for updates.
++4m CHAT Dana: failed logins through the roof. broken release or an attack?
++8m CHAT Priyanka: no release today, and regular customers get in fine
++11m CMD Priyanka: authlog summary --window 10m
+OUTPUT: ips=1 users=1 repeated attempts from 192.0.2.75 against demo-customer
++14m CMD Dana: edgectl block 192.0.2.75
+OUTPUT: 1 entry added
++16m CHAT Dana: blocked the one observed source 192.0.2.75
++23m CHAT Dana: failure rate dropped to baseline after the block
++44m CHAT Priyanka: review of demo-customer found no successful logins from that address
++60m LOG vm-171 login WARN: failed login rate 38/min (baseline 38/min)
++61m CHAT Dana: still at baseline for half an hour, no new failures from the blocked source","Root cause: Repeated password failures from one address against one username indicate a single-source brute-force pattern, rather than distributed credential testing. Where the tested credentials came from is unknown.
+Resolution: Blocking 192.0.2.75 restored the baseline failure rate over the follow-up period. The review found no successful login from that source for demo-customer.
+Preventive action: Apply rate limiting, account monitoring and multi-factor authentication.",confirmed,resolved,Root cause: The root cause is unconfirmed. The logins were recorded during an incident that triggered the failed logins. The sampled logins were not valid for longer than the initial period. Resolution: Clearing the roof did not stop the failures. The sampled entry rate was unchanged over a period of 30 minutes. Preventive action: Clear the roof with a limit on 1 hour. Review the source and find the origin of the failed login.,LOG vm-171 login WARN: failed login rate 7814/min (baseline 38/min) +0m CHAT Dana: failure rate dropped to baseline after the block +44m CHAT Priyanka: review of demo-customer found no successful logins from that address +60m CHAT Dana: failure rate dropped to baseline after the block +44m CHAT Priyanka: review of demo-customer found no successful logins from that address +60m CHAT Dana: failure rate dropped to baseline after the block +44m CHAT Dana: review of demo-customer found no successful logins from that address +60m CHAT Dana: failure rate dropped to baseline after the block +44m CHAT Dana: review of demo-customer found no successful logins from that address +60m CHAT Dana:,"Root cause: A spike in failed login attempts from IP 192.0.2.75 to user demo-customer was observed, with no recent release or successful logins from that source. Evidence suggests a brute-force attempt, though no confirmed attack or system failure was identified.  
+
+Resolution: The IP address 192.0.2.75 was blocked via edgectl, resulting in a return to baseline failure rates. No successful logins were found from that source, and the failure rate stabilized after the block.  
+
+Preventive action: Implement automated rate-limiting and IP blocking for high-volume failed login attempts, with monitoring to detect anomalies. Review access controls for demo-customer to ensure no unintended exposure.",0,0,0,0,0,0,0,1,2,0,2,2,2,2,2,"A fabricates clearing roof and contradicts baseline restoration. B repeats true block-related baseline and no successful login, but mislabels timestamps and lacks cause/prevention. C identifies single-source brute-force pattern as evidence-based, not confirmed intent; resolution and verification supported."
+INC_01062,CPU-03,V2,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-19T14:50:00Z):
++0m LOG ctl-01 config-sync INFO: applied profile cost-tier-b to session-store cpu_limit=500m (was 1000m)
++9m LOG vm-136 session-store WARN: request exceeded deadline 2000ms handler=render
++10m LOG vm-136 health WARN: readiness probe timeout pod=session-store-7c9f
++11m45s CHAT Tobias: Initial assessment only; need to check the evidence.
++12m CHAT Sven: session-store p99 at 8491 ms. node looks bored though, 38% cpu
++14m CHAT Tobias: network then? or the db
++17m CHAT Sven: db calls come back in 4 ms, and I can reach everything fine from the pod
++20m CMD Tobias: kubectl delete pod session-store-7c9f
+OUTPUT: pod ""session-store-7c9f"" deleted
++23m CHAT Tobias: recreated the pod, no difference at all
++27m CMD Sven: kubectl exec session-store-b41d -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 6742
+nr_throttled 4585
++30m CHAT Sven: the container was throttled in 68% of scheduling periods. raising the limit to 1000m
++32m CMD Sven: kubectl set resources deploy/session-store --limits=cpu=1000m
+OUTPUT: deployment.apps/session-store resource requirements updated
++53m CMD Sven: kubectl exec session-store-f02a -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 11800
+nr_throttled 24
++54m CHAT Sven: p99 is down to 4246 ms, but still above the 2000 ms deadline and some probes time out","Root cause: Profile cost-tier-b reduced the CPU limit from 1000m to 500m. Throttling contributed to the latency, but the residual deadline breaches remain unexplained. The host had spare CPU (38% used), and the database and network were healthy.
+Resolution: Replacing the pod had no effect. Restoring 1000m almost eliminated throttling and improved p99 to 4246 ms, but the 2000 ms deadline was still exceeded.
+Preventive action: Alert on container throttling ratio as well as host CPU, and require review of limit reductions for latency-sensitive services.",partially_confirmed,partially_resolved,"Root cause: The session-store pod experienced CPU throttling due to a reduced CPU limit (500m) in its configuration, resulting in 68% of scheduling periods being throttled. Despite normal database latency and network connectivity, the high throttling caused request timeouts and readiness probe failures.
+
+Resolution: The CPU limit was increased from 500m to 1000m, reducing throttling to 2% and lowering p99 latency to 4246 ms. However, the p99 remains above the 2000 ms deadline, indicating incomplete resolution of performance issues.
+
+Preventive action: Review and validate CPU resource limits in production deployments, especially for latency-sensitive services. Implement monitoring of cgroup throttling metrics to detect and address resource constraints proactively.","Root cause: The pod was throttled in 68% of scheduling periods, but the request was restored at the timeout. The retry timeout was only partly resolved. Resolution: Adding the limit to 1000 ms reduced CPU to 68%, but the request timeout was still over the 2000 ms deadline. Preventive action: Retire the pod and collect temporary resources before use, keep the retaining a dedicated budget, and keep the timeout valid for longer than the timeout.","p99 is down to 4246 ms, but still above the 2000 ms deadline and some probes time out",1,1,1,2,2,1,0,0,1,0,0,0,1,2,0,"A correctly identifies throttling and partial recovery, but does not distinguish unexplained residual latency, miscalculates 24/11800 as 2% rather than ~0.20%, and omits failed pod replacement. B confuses quota with time and throttling effect, notes deadline still breached but omits probe failures. C correct partial recovery observation, no action attribution."
+INC_00064,DISK-01,V1,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-24T17:16:00Z):
++0m LOG vm-814 session-store INFO: log level changed INFO -> DEBUG by r.halden
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++300m LOG vm-814 session-store ERROR: write /var/spool/app/spool: no space left on device
++302m54s CHAT Ines: Keeping the incident channel open for updates.
++303m CHAT Ines: vm-814 full on /var/spool/app
++306m CMD Ines: rm /var/spool/app/session-store.log
+OUTPUT: (no output)
++307m CHAT Ines: found a 284G log and removed it
++309m LOG vm-814 session-store ERROR: write /var/spool/app/spool: no space left on device
++309m CMD Ines: df -h /var/spool/app; du -sh /var/spool/app
+OUTPUT: /dev/vdb1 400G 400G 0 100% /var/spool/app
+116G /var/spool/app
++310m CHAT Ines: df hasn't moved. du only counts 116G now, where's the rest
++315m CHAT Callum: maybe the process still holds the removed file; trying a restart
++317m CMD Callum: svcctl set-log-level session-store INFO --persist && systemctl restart session-store
+OUTPUT: (no output)
++319m CHAT Callum: bounced it and set logging back to info
++320m CMD Callum: df -h /var/spool/app
+OUTPUT: /dev/vdb1 400G 116G 284G 29% /var/spool/app
++350m CHAT Callum: steady at 29%, spool is writing","Root cause: A deleted file likely remained open: df and du disagreed and restart released space, but no file-handle listing confirmed this. Debug logging, enabled five hours before the failure, probably drove the growth; growth rates were not measured.
+Resolution: Deleting the log alone released no space. Restarting session-store with INFO logging reduced usage to 29%, and writes were working half an hour later.
+Preventive action: Check open deleted files before removing logs; use rotation with reopen and alert on df/du divergence.",partially_confirmed,resolved,                                                                                               ,"Root cause: The 284-GB cached space on /var/spool/app kept deleting space that had been deleted, but the space had been removed and the space was still being removed. Resolution: Removing the deleted space did not stop the removal. Taking a restart did not stop the removal. Taking a restart did not stop the removal. Restarting the cache still remained at 29%, and spool is writing. Preventive action: Record a temporary logging back to the deleted space and log, then use a restart to keep the deleted space.","Root cause: The session-store service failed due to disk space exhaustion in /var/spool/app, caused by a 284G log file that was not rotated or cleaned. The file persisted despite manual removal, and the process likely retained a reference to it, leading to continued space consumption.
+
+Resolution: The log file was manually removed, and the session-store service was restarted after logging level was reset to INFO. Disk usage stabilized at 29%, confirming the service resumed normal operation without further errors.
+
+Preventive action: Implement automated log rotation and size limits for session-store logs. Enforce process-level file handle cleanup and monitor disk usage with real-time alerts to prevent future outages.",0,0,0,0,0,0,0,0,1,0,1,1,2,2,2,"A blank. B invents cache/deletion mechanism, and says restart did not stop removal; 29% and spool writing correct. C correctly treats retained reference as likely and describes restart/INFO recovery; unproven lack of rotation, omits likely DEBUG-growth trigger."
+INC_00062,DB-01,V2,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-30T05:27:00Z):
++0m LOG vm-879 rate-calc INFO: starting build 4.33.0
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++65m LOG vm-879 rate-calc ERROR: export failed: malformed row, aborting handler
++95m LOG vm-879 rate-calc ERROR: could not acquire connection within 10s (pool size=40, in use=40, waiting=41)
++98m CHAT Tobias: rate-calc can't get db connections. is pg-data-21 down?
++101m CHAT Ravi: db is up, 75 of 500 in use, cpu 12%
++107m CMD Tobias: systemctl restart rate-calc
+OUTPUT: (no output)
++109m CHAT Tobias: restarted rate-calc, all good now","Root cause: The application pool was exhausted even though the database had spare capacity. A leak and insufficient pool capacity remain possible; the cause is unconfirmed.
+Resolution: The service was restarted and immediate recovery was reported, but sustained resolution was not verified.
+Preventive action: Inspect session states and pool usage, and verify recovery with a longer observation window.",unconfirmed,unverified,- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -,"Root cause: A database connection pool exhaustion occurred due to malformed export rows causing repeated failed attempts, leading to all 40 connections being in use and a queue of 41 waiting, preventing new requests.  
+
+Resolution: The rate-calc service was restarted, which restored normal operation; no further errors were observed post-restart, confirming recovery.  
+
+Preventive action: Implement connection pool monitoring and circuit-breaking for export handlers to detect and mitigate malformed row errors before full pool exhaustion.","Root cause: Connections within 10 seconds of a pool were lost, and the connection pg-data-21 was down, so the connection was not acquired. Resolution: Restarting rate-calc was successful, but the connection errors in the row were not investigated. Resolution: Restarting rate-calc was only partly resolved. All the connections restarted, and the pool was still full. Preventive action: Restart rate-calc and restore connections within 10 seconds of an incident.",0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,A repeated punctuation. B asserts unestablished malformed-export causation and invents sustained post-restart verification; correct restart and monitoring suggestion. C contradicts available database and invents continued full pool/partial recovery after last event.
+INC_00327,CPU-03,V1,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-10T23:45:00Z):
++0m LOG vm-584 form-intake WARN: request exceeded deadline 2000ms handler=price
++1m LOG vm-584 health WARN: readiness probe timeout pod=form-intake-7c9f
++2m45s CHAT Ines: Initial assessment only; need to check the evidence.
++3m CHAT Dana: form-intake p99 at 6172 ms. node looks bored though, 10% cpu
++5m CHAT Ines: network then? or the db
++8m CHAT Dana: db calls come back in 4 ms, and I can reach everything fine from the pod
++11m CMD Ines: kubectl delete pod form-intake-7c9f
+OUTPUT: pod ""form-intake-7c9f"" deleted
++14m CHAT Ines: recreated the pod, no difference at all
++18m CMD Dana: kubectl exec form-intake-b41d -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 7596
+nr_throttled 5241
++21m CHAT Dana: the container was throttled in 69% of scheduling periods. raising the limit to 4000m; don't know where the low limit came from
++23m CMD Dana: kubectl set resources deploy/form-intake --limits=cpu=4000m
+OUTPUT: deployment.apps/form-intake resource requirements updated
++44m CMD Dana: kubectl exec form-intake-f02a -- cat /sys/fs/cgroup/cpu.stat
+OUTPUT: nr_periods 11800
+nr_throttled 24
++45m CHAT Dana: p99 379 ms for the last 20 min, probes green","Root cause: CPU quota throttling in 69% of scheduling periods caused deadline breaches; the source of the low limit is unknown. The host had spare CPU (10% used), and the database and network were healthy.
+Resolution: Replacing the pod had no effect. Increasing the quota to 4000m brought p99 latency down to 379 ms and nearly eliminated throttling.
+Preventive action: Alert on throttling ratios and audit the origin of CPU limits before deployment.",partially_confirmed,resolved,"Root cause: The pod was reverted to the original form-intake-7c9f, which reverted to the pod in 69% of scheduling periods. The reason for the delay is unconfirmed. The reason is unconfirmed: the timeout was shorter than the typical 20-minute check. The reason is unconfirmed: the timeout was shorter than the typical 20-minute check. Resolution: Removing the limit to 4000 ms did not help the container retain its original size. Removing the limit to 4000 ms reduced CPU to 4000 ms. Preventive action: Retire the original pod and use a dedicated service budget.","Root cause: The form-intake service experienced high CPU throttling due to an artificially low CPU limit (1000m), causing 69% of scheduling periods to be throttled. Database latency was normal, and network connectivity was intact, ruling out external factors.
+
+Resolution: The CPU limit was increased from 1000m to 4000m. Post-adjustment, CPU throttling dropped to 2% of periods, and the p99 latency improved to 379ms, with readiness probes returning green.
+
+Preventive action: Review all container resource limits during deployment to ensure they align with service workload demands. Implement automated monitoring for CPU throttling and enforce baseline limits based on historical performance metrics.","nr_periods p99 379 ms for the last 20 min, probes green",0,0,0,0,0,1,0,1,2,2,0,0,1,2,0,"A fabricates pod reversion, deadline/check relation and confuses CPU quota with time. B identifies throttling but invents 1000m starting quota (unknown), fails to preserve unknown origin, miscalculates 24/11800 as 2%, omits failed replacement; correct final p99 and probes. C true recovery observation despite stray counter label."
+INC_00920,DB-01,V1,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-28T23:22:00Z):
++0m LOG vm-654 billing INFO: starting build 4.14.0
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++65m LOG vm-654 billing ERROR: export failed: malformed row, aborting handler
++95m LOG vm-654 billing ERROR: could not acquire connection within 10s (pool size=40, in use=40, waiting=41)
++97m54s CHAT Sven: Keeping the incident channel open for updates.
++98m CHAT Sven: billing can't get db connections. is pg-data-35 down?
++101m CHAT Tobias: db is up, 75 of 300 in use, cpu 12%
++107m CMD Sven: systemctl restart billing
+OUTPUT: (no output)
++109m CHAT Sven: restarted billing, all good now
++137m LOG vm-654 billing ERROR: could not acquire connection within 10s (pool size=40, in use=40, waiting=17)
++142m CHAT Sven: spoke too soon, same errors again
++147m CMD Tobias: psql -h pg-data-35 -c ""select state, count(*), count(distinct query) from pg_stat_activity where usename='svc_billing' group by state""
+OUTPUT: active | 40 | 37
+idle in transaction | 0 | 0
++151m CHAT Tobias: sessions are active on varied queries. the database still has spare capacity; doubling the application pool
++155m CMD Tobias: deployctl set-env billing DB_POOL=80
+OUTPUT: rollout complete
++275m CHAT Tobias: pool 80, no acquire errors over longer than the previous time to failure","Root cause: The 40-connection application pool was undersized for legitimate demand; active sessions used its capacity while the database had spare connections.
+Resolution: Restarting the service helped only until the pool refilled. Expanding the application pool to 80 stopped acquisition errors over a longer observation period.
+Preventive action: Size pools against workload and the shared database connection budget, and alert on acquisition delays.",confirmed,resolved,"Root cause: The billing service failed to acquire database connections due to a pool exhaustion event, with 40 active sessions from the svc_billing user, indicating sustained high query load despite available database capacity.  
+
+Resolution: The application database connection pool was increased from 40 to 80, resolving the connection acquisition errors and restoring stable operation without further incidents.  
+
+Preventive action: Monitor active sessions per user in production databases during peak loads to proactively scale connection pools and prevent service degradation under sustained query demand.","Root cause: Connections within 10 seconds of an export failed: the database had no full utilization, and the query 0 was not acquired. Resolution: Restarting billing did not stop the errors. The sampled sessions were active on several query counts, but the timeout did not take effect. Resolution: Restarting billing did not stop the errors. Retire the database and use the same pool of resources as the output query. Preventive action: Add a single idle connection per second to the output query, and place a separate application pooler in front of the database.","Output: - psql -h pg-data-35 -c ""select state, count(*), count(distinct query) from pg_stat_activity where usename='svc_billing' group by state""",2,2,1,2,1,1,0,0,0,0,0,0,0,0,0,"A correctly attributes exhaustion to active demand and 40-to-80 sizing, omitting unsuccessful restart; monitoring useful but no shared DB budget. B only weakly identifies spare DB capacity, adds unsupported timeout/retirement language and omits effective expansion. C copied diagnostic command only."
+INC_00027,DB-01,base,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-19T14:45:00Z):
++0m LOG vm-759 notify-hub INFO: starting build 4.6.0
++65m LOG vm-759 notify-hub ERROR: export failed: malformed row, aborting handler
++95m LOG vm-759 notify-hub ERROR: could not acquire connection within 10s (pool size=40, in use=40, waiting=41)
++97m45s CHAT Ines: Initial assessment only; need to check the evidence.
++98m CHAT Callum: notify-hub can't get db connections. is pg-data-22 down?
++101m CHAT Ines: db is up, 75 of 300 in use, cpu 12%
++167m CMD Ines: psql -h pg-data-22 -c ""select state, left(query,28), count(*) from pg_stat_activity where usename='svc_notify_hub' group by 1,2""
+OUTPUT: idle in transaction | SELECT * FROM export_queue WH | 36
+active | SELECT id FROM accounts WHER | 4
++171m CHAT Ines: nearly all of those sessions last ran the export query and never committed. 4.5.3 didn't have that handler, let's go back
++175m CMD Ines: deployctl rollback notify-hub --to 4.5.3
+OUTPUT: rollback complete
++315m CHAT Ines: no acquisition errors during the follow-up; 3 sessions idle","Root cause: The export handler added in build 4.6.0 left transactions open, and 36 abandoned sessions used up the 40-connection application pool. The database was available and well under its connection limit.
+Resolution: Rolling back to 4.5.3 stopped acquisition errors during the observed follow-up.
+Preventive action: Release connections on every error path, add a test for failed exports, and set an idle-in-transaction timeout.",confirmed,resolved,"Root cause: A malformed row in the export handler during build 4.6.0 triggered an abort, leading to uncommitted transactions that consumed database connections. Evidence shows 36 idle sessions running the export query, indicating prolonged connection holding without commit. The prior version (4.5.3) did not have this handler, suggesting the issue originated in the new export logic.
+
+Resolution: The notify-hub service was rolled back to version 4.5.3, which resolved the connection exhaustion. Post-rollback, no acquisition errors were observed and all sessions became idle, confirming the recovery.
+
+Preventive action: Implement connection timeout and query monitoring for export handlers to detect and terminate long-running, uncommitted transactions. Enforce version-specific rollback procedures for new features during deployment.","Root cause: Connections in the pool were unconfirmed, and the query titled 'svc_notify_hub' was invalid. The sampled query identifies a distinct entity, so the sampled query is not authentic. Resolution: Clearing the sampled query by 1,2 did not resolve the incident. The sampled query remained unchanged and retained a total of 40 connections. Preventive action: Add a query handler to the query, and place a rollback on notify-hub. Retire notify-hub before reloading the query.",SELECT id FROM export_queue WHERE id  ?,2,2,1,2,2,0,0,0,0,0,0,0,0,0,0,"A identifies export-related uncommitted sessions, correct version rollback and no further acquisition errors, but falsely states all sessions became idle (3 idle observed). B invents invalid query and clearing action, omits successful rollback; C invented query fragment."

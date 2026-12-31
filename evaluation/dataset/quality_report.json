@@ -1,0 +1,353 @@
+{
+  "seed": 42,
+  "per_family": 60,
+  "catalogue_sha256": "07383a0213249b7ddb7ef3e0377d2924d265b8e3e1abc8d5017efec2207b4fff",
+  "manifest": {
+    "train": [
+      "AUTH-02",
+      "AUTH-04",
+      "AUTH-05",
+      "CPU-01",
+      "CPU-02",
+      "CPU-04",
+      "DB-02",
+      "DB-04",
+      "DB-05",
+      "DISK-03",
+      "DISK-04",
+      "DISK-05",
+      "NET-02",
+      "NET-03",
+      "NET-04"
+    ],
+    "val": [
+      "AUTH-03",
+      "CPU-05",
+      "DB-03",
+      "DISK-02",
+      "NET-01"
+    ],
+    "test": [
+      "AUTH-01",
+      "CPU-03",
+      "DB-01",
+      "DISK-01",
+      "NET-05"
+    ]
+  },
+  "duplicate_canonical_records_resampled": 4,
+  "splits": {
+    "train": {
+      "rows": 900,
+      "families": {
+        "AUTH-02": 60,
+        "AUTH-04": 60,
+        "AUTH-05": 60,
+        "CPU-01": 60,
+        "CPU-02": 60,
+        "CPU-04": 60,
+        "DB-02": 60,
+        "DB-04": 60,
+        "DB-05": 60,
+        "DISK-03": 60,
+        "DISK-04": 60,
+        "DISK-05": 60,
+        "NET-02": 60,
+        "NET-03": 60,
+        "NET-04": 60
+      },
+      "categories": {
+        "cpu_overload": 180,
+        "disk_exhaustion": 180,
+        "db_connection": 180,
+        "auth_failures": 180,
+        "network_latency": 180
+      },
+      "root_status": {
+        "partially_confirmed": 240,
+        "confirmed": 480,
+        "unconfirmed": 180
+      },
+      "outcome_status": {
+        "resolved": 375,
+        "unverified": 135,
+        "partially_resolved": 135,
+        "unresolved": 105,
+        "recovered_unattributed": 45,
+        "mitigated_temporarily": 105
+      },
+      "formats": {
+        "json_lines": 205,
+        "syslog": 223,
+        "app_bracketed": 235,
+        "logfmt": 237
+      },
+      "controls": {
+        "early_caveat": 434,
+        "drop_failed_attempt": 27,
+        "extra_failed_attempt": 17
+      },
+      "shortcut_indicators": {
+        "confirmed": {
+          "n": 480,
+          "before_contains_caveat": 0.2812,
+          "before_single_intervention": 0.375,
+          "contains_caveat": 0.6333,
+          "single_intervention": 0.4125
+        },
+        "partially_confirmed": {
+          "n": 240,
+          "before_contains_caveat": 0.8125,
+          "before_single_intervention": 0.3125,
+          "contains_caveat": 0.9,
+          "single_intervention": 0.35
+        },
+        "unconfirmed": {
+          "n": 180,
+          "before_contains_caveat": 0.75,
+          "before_single_intervention": 0.8333,
+          "contains_caveat": 0.8833,
+          "single_intervention": 0.7389
+        }
+      },
+      "source_word_counts": {
+        "min": 47,
+        "median": 173,
+        "p95": 219,
+        "max": 264
+      }
+    },
+    "val": {
+      "rows": 300,
+      "families": {
+        "AUTH-03": 60,
+        "CPU-05": 60,
+        "DB-03": 60,
+        "DISK-02": 60,
+        "NET-01": 60
+      },
+      "categories": {
+        "disk_exhaustion": 60,
+        "db_connection": 60,
+        "network_latency": 60,
+        "cpu_overload": 60,
+        "auth_failures": 60
+      },
+      "root_status": {
+        "unconfirmed": 45,
+        "confirmed": 195,
+        "partially_confirmed": 60
+      },
+      "outcome_status": {
+        "mitigated_temporarily": 45,
+        "partially_resolved": 45,
+        "recovered_unattributed": 45,
+        "resolved": 135,
+        "unresolved": 15,
+        "unverified": 15
+      },
+      "formats": {
+        "app_bracketed": 75,
+        "logfmt": 78,
+        "json_lines": 69,
+        "syslog": 78
+      },
+      "controls": {
+        "early_caveat": 147,
+        "drop_failed_attempt": 9,
+        "extra_failed_attempt": 14
+      },
+      "shortcut_indicators": {
+        "confirmed": {
+          "n": 195,
+          "before_contains_caveat": 0.1538,
+          "before_single_intervention": 0.3846,
+          "contains_caveat": 0.5333,
+          "single_intervention": 0.4308
+        },
+        "partially_confirmed": {
+          "n": 60,
+          "before_contains_caveat": 0.75,
+          "before_single_intervention": 0.5,
+          "contains_caveat": 0.9,
+          "single_intervention": 0.5
+        },
+        "unconfirmed": {
+          "n": 45,
+          "before_contains_caveat": 1.0,
+          "before_single_intervention": 1.0,
+          "contains_caveat": 1.0,
+          "single_intervention": 0.6889
+        }
+      },
+      "source_word_counts": {
+        "min": 132,
+        "median": 194,
+        "p95": 257,
+        "max": 282
+      }
+    },
+    "test": {
+      "rows": 300,
+      "families": {
+        "AUTH-01": 60,
+        "CPU-03": 60,
+        "DB-01": 60,
+        "DISK-01": 60,
+        "NET-05": 60
+      },
+      "categories": {
+        "auth_failures": 60,
+        "network_latency": 60,
+        "db_connection": 60,
+        "disk_exhaustion": 60,
+        "cpu_overload": 60
+      },
+      "root_status": {
+        "partially_confirmed": 90,
+        "unconfirmed": 60,
+        "confirmed": 150
+      },
+      "outcome_status": {
+        "partially_resolved": 60,
+        "unresolved": 30,
+        "recovered_unattributed": 15,
+        "resolved": 165,
+        "unverified": 15,
+        "mitigated_temporarily": 15
+      },
+      "formats": {
+        "json_lines": 74,
+        "app_bracketed": 61,
+        "logfmt": 78,
+        "syslog": 87
+      },
+      "controls": {
+        "early_caveat": 140,
+        "drop_failed_attempt": 27,
+        "extra_failed_attempt": 11
+      },
+      "shortcut_indicators": {
+        "confirmed": {
+          "n": 150,
+          "before_contains_caveat": 0.1,
+          "before_single_intervention": 0.2,
+          "contains_caveat": 0.5533,
+          "single_intervention": 0.38
+        },
+        "partially_confirmed": {
+          "n": 90,
+          "before_contains_caveat": 0.1667,
+          "before_single_intervention": 0.0,
+          "contains_caveat": 0.5556,
+          "single_intervention": 0.0
+        },
+        "unconfirmed": {
+          "n": 60,
+          "before_contains_caveat": 0.75,
+          "before_single_intervention": 1.0,
+          "contains_caveat": 0.8833,
+          "single_intervention": 0.8167
+        }
+      },
+      "source_word_counts": {
+        "min": 61,
+        "median": 176,
+        "p95": 216,
+        "max": 246
+      }
+    }
+  },
+  "overall": {
+    "rows": 1500,
+    "families": {
+      "AUTH-01": 60,
+      "AUTH-02": 60,
+      "AUTH-03": 60,
+      "AUTH-04": 60,
+      "AUTH-05": 60,
+      "CPU-01": 60,
+      "CPU-02": 60,
+      "CPU-03": 60,
+      "CPU-04": 60,
+      "CPU-05": 60,
+      "DB-01": 60,
+      "DB-02": 60,
+      "DB-03": 60,
+      "DB-04": 60,
+      "DB-05": 60,
+      "DISK-01": 60,
+      "DISK-02": 60,
+      "DISK-03": 60,
+      "DISK-04": 60,
+      "DISK-05": 60,
+      "NET-01": 60,
+      "NET-02": 60,
+      "NET-03": 60,
+      "NET-04": 60,
+      "NET-05": 60
+    },
+    "categories": {
+      "cpu_overload": 300,
+      "disk_exhaustion": 300,
+      "db_connection": 300,
+      "auth_failures": 300,
+      "network_latency": 300
+    },
+    "root_status": {
+      "partially_confirmed": 390,
+      "confirmed": 825,
+      "unconfirmed": 285
+    },
+    "outcome_status": {
+      "resolved": 675,
+      "unverified": 165,
+      "partially_resolved": 240,
+      "unresolved": 150,
+      "recovered_unattributed": 105,
+      "mitigated_temporarily": 165
+    },
+    "formats": {
+      "json_lines": 348,
+      "syslog": 388,
+      "app_bracketed": 371,
+      "logfmt": 393
+    },
+    "controls": {
+      "early_caveat": 721,
+      "drop_failed_attempt": 63,
+      "extra_failed_attempt": 42
+    },
+    "shortcut_indicators": {
+      "confirmed": {
+        "n": 825,
+        "before_contains_caveat": 0.2182,
+        "before_single_intervention": 0.3455,
+        "contains_caveat": 0.5952,
+        "single_intervention": 0.4109
+      },
+      "partially_confirmed": {
+        "n": 390,
+        "before_contains_caveat": 0.6538,
+        "before_single_intervention": 0.2692,
+        "contains_caveat": 0.8205,
+        "single_intervention": 0.2923
+      },
+      "unconfirmed": {
+        "n": 285,
+        "before_contains_caveat": 0.7895,
+        "before_single_intervention": 0.8947,
+        "contains_caveat": 0.9018,
+        "single_intervention": 0.7474
+      }
+    },
+    "source_word_counts": {
+      "min": 47,
+      "median": 178,
+      "p95": 231,
+      "max": 282
+    }
+  },
+  "cross_split_family_overlap": false,
+  "exact_canonical_overlap": false
+}

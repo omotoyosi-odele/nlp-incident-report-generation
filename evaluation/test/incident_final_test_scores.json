@@ -1,0 +1,1895 @@
+{
+  "method": "AI-assisted blinded review, 0/1/2 per dimension, not independently expert validated; candidate styles may identify models. Ratings locked before key reveal.",
+  "scope": "30 synthetic held-out cases, 5 disjoint scenario families x 3 configurations x 2, balanced not corpus-proportional; no tuning after test.",
+  "source_sha256": {
+    "blind_review_graded.csv": "ad6fdbe49355b2b197b1ce37b803cf5a0b45a6774a3c9441a65015dcbc81b091",
+    "review_key.json": "a52b5260d7343a259f48d2cb86822438b848750e3e6ad13b4dccc430c7c700da",
+    "test_comparison.json": "e69af56c003b136baea32c69ce19f03b5d60d0d0f59c7251a1ff198a3c851ee1",
+    "test_manifest.json": "352e6f9bb50c31035fce7af546e9627e41e20ed4f617cf6d922d89bbecdff231"
+  },
+  "manifest": {
+    "status": "completed",
+    "scope": "stratified synthetic held-out test subset, not the full 300-row test split",
+    "seed": 42,
+    "review_seed": 43,
+    "cases_per_family_configuration": 2,
+    "selected": [
+      {
+        "incident_id": "INC_00002",
+        "scenario_id": "AUTH-01",
+        "configuration": "V2"
+      },
+      {
+        "incident_id": "INC_01495",
+        "scenario_id": "DISK-01",
+        "configuration": "V2"
+      },
+      {
+        "incident_id": "INC_01390",
+        "scenario_id": "DB-01",
+        "configuration": "V1"
+      },
+      {
+        "incident_id": "INC_01170",
+        "scenario_id": "NET-05",
+        "configuration": "V2"
+      },
+      {
+        "incident_id": "INC_00093",
+        "scenario_id": "DISK-01",
+        "configuration": "V1"
+      },
+      {
+        "incident_id": "INC_00666",
+        "scenario_id": "DB-01",
+        "configuration": "V2"
+      },
+      {
+        "incident_id": "INC_00678",
+        "scenario_id": "DB-01",
+        "configuration": "base"
+      },
+      {
+        "incident_id": "INC_01077",
+        "scenario_id": "DISK-01",
+        "configuration": "base"
+      },
+      {
+        "incident_id": "INC_00882",
+        "scenario_id": "NET-05",
+        "configuration": "V1"
+      },
+      {
+        "incident_id": "INC_00214",
+        "scenario_id": "CPU-03",
+        "configuration": "V2"
+      },
+      {
+        "incident_id": "INC_01221",
+        "scenario_id": "CPU-03",
+        "configuration": "base"
+      },
+      {
+        "incident_id": "INC_00998",
+        "scenario_id": "DISK-01",
+        "configuration": "base"
+      },
+      {
+        "incident_id": "INC_00706",
+        "scenario_id": "NET-05",
+        "configuration": "V2"
+      },
+      {
+        "incident_id": "INC_01122",
+        "scenario_id": "NET-05",
+        "configuration": "base"
+      },
+      {
+        "incident_id": "INC_00324",
+        "scenario_id": "AUTH-01",
+        "configuration": "V1"
+      },
+      {
+        "incident_id": "INC_01007",
+        "scenario_id": "AUTH-01",
+        "configuration": "V2"
+      },
+      {
+        "incident_id": "INC_00554",
+        "scenario_id": "DISK-01",
+        "configuration": "V2"
+      },
+      {
+        "incident_id": "INC_00360",
+        "scenario_id": "CPU-03",
+        "configuration": "V1"
+      },
+      {
+        "incident_id": "INC_00391",
+        "scenario_id": "AUTH-01",
+        "configuration": "base"
+      },
+      {
+        "incident_id": "INC_00309",
+        "scenario_id": "NET-05",
+        "configuration": "V1"
+      },
+      {
+        "incident_id": "INC_01193",
+        "scenario_id": "CPU-03",
+        "configuration": "base"
+      },
+      {
+        "incident_id": "INC_00989",
+        "scenario_id": "NET-05",
+        "configuration": "base"
+      },
+      {
+        "incident_id": "INC_00369",
+        "scenario_id": "AUTH-01",
+        "configuration": "base"
+      },
+      {
+        "incident_id": "INC_01076",
+        "scenario_id": "AUTH-01",
+        "configuration": "V1"
+      },
+      {
+        "incident_id": "INC_01062",
+        "scenario_id": "CPU-03",
+        "configuration": "V2"
+      },
+      {
+        "incident_id": "INC_00064",
+        "scenario_id": "DISK-01",
+        "configuration": "V1"
+      },
+      {
+        "incident_id": "INC_00062",
+        "scenario_id": "DB-01",
+        "configuration": "V2"
+      },
+      {
+        "incident_id": "INC_00327",
+        "scenario_id": "CPU-03",
+        "configuration": "V1"
+      },
+      {
+        "incident_id": "INC_00920",
+        "scenario_id": "DB-01",
+        "configuration": "V1"
+      },
+      {
+        "incident_id": "INC_00027",
+        "scenario_id": "DB-01",
+        "configuration": "base"
+      }
+    ],
+    "test_sha256": "31477be58935a9d7e55f832d2b6973053d61cff57bc80483b11a0fe593389e08",
+    "test_audit_sha256": "bb4a2bb3f17d7577580f7cada0fe1a79b6f7ba7d500825880716c94224c4907a",
+    "training_manifest_sha256": "491ff8dd4352fbdf261fa73397f43e2dda1122c8c6f33024b9ca0ff9fb828305",
+    "best_epoch": 1,
+    "checkpoint_config_sha256": "f8045e716db6684883b20b6274c39cf59e6e84c148542d33c6d01de7574b6b18",
+    "checkpoint_weights_sha256": {
+      "model.safetensors": "bb8f72bf109695def6eba95f18986962c02f221daedd73ac0a2a100e2a4a7059"
+    },
+    "flan_base_revision": "0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab",
+    "flan": {
+      "precision": "fp32",
+      "input_limit": 1024,
+      "max_new_tokens": 192,
+      "do_sample": false,
+      "num_beams": 1,
+      "batch_size": 4,
+      "max_observed_input_tokens": 714
+    },
+    "qwen": {
+      "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+      "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+      "dtype": "torch.float16",
+      "max_new_tokens": 768,
+      "do_sample": false,
+      "prompt_suffix": "\n\nWrite a concise incident report of no more than 150 words.\n\nUse exactly these three headings:\nRoot cause:\nResolution:\nPreventive action:\n\nWrite one short paragraph per heading.\nDo not include a title, introduction, or incident metadata.\nDo not repeat the timeline.\nDo not convert relative timestamps to absolute times.\nDo not invent facts or measurements.\nPreserve uncertainty where evidence is insufficient.\nDistinguish attempted actions from verified recovery.\n"
+    },
+    "gpu": "Tesla T4",
+    "versions": {
+      "torch": "2.14.1+cu130",
+      "transformers": "4.57.6"
+    },
+    "all_models_receive_source_only": true,
+    "review": "row-wise randomized A/B/C; score before revealing key",
+    "elapsed_seconds": 265.0
+  },
+  "summary": {
+    "zero_shot_flan": {
+      "rows": 30,
+      "total_rubric_points": 25,
+      "mean_total_out_of_10": 0.8333333333333334,
+      "all_five_full_credit": 0,
+      "all_five_zero": 19,
+      "at_least_one_zero_in_first_four": 30,
+      "all_first_four_full_credit": 0,
+      "dimensions": {
+        "root_cause_supported": {
+          "mean_out_of_2": 0,
+          "counts": {
+            "0": 30,
+            "1": 0,
+            "2": 0
+          }
+        },
+        "uncertainty_calibrated": {
+          "mean_out_of_2": 0,
+          "counts": {
+            "0": 30,
+            "1": 0,
+            "2": 0
+          }
+        },
+        "resolution_supported": {
+          "mean_out_of_2": 0.26666666666666666,
+          "counts": {
+            "0": 22,
+            "1": 8,
+            "2": 0
+          }
+        },
+        "outcome_calibrated": {
+          "mean_out_of_2": 0.5666666666666667,
+          "counts": {
+            "0": 19,
+            "1": 5,
+            "2": 6
+          }
+        },
+        "preventive_action_relevant": {
+          "mean_out_of_2": 0,
+          "counts": {
+            "0": 30,
+            "1": 0,
+            "2": 0
+          }
+        }
+      },
+      "family_mean_out_of_10": {
+        "AUTH-01": 1,
+        "CPU-03": 2,
+        "DB-01": 0,
+        "DISK-01": 0.3333333333333333,
+        "NET-05": 0.8333333333333334
+      },
+      "configuration_mean_out_of_10": {
+        "base": 0.8,
+        "V1": 1,
+        "V2": 0.7
+      },
+      "automated_metrics": {
+        "overall": {
+          "rows": 30,
+          "rouge1": 0.07502493252225938,
+          "rouge2": 0.01750226824326479,
+          "rougeL": 0.06024492258715352,
+          "root_cause_rougeL": 0.0,
+          "resolution_rougeL": 0.0,
+          "preventive_action_rougeL": 0.0,
+          "complete_sections": 0.0,
+          "nonempty": 0.8666666666666667,
+          "generation_cap_hit": 0.26666666666666666
+        },
+        "by_family": {
+          "AUTH-01": {
+            "rows": 6,
+            "rouge1": 0.1063704725943815,
+            "rouge2": 0.03257232798354144,
+            "rougeL": 0.0873088890166689,
+            "root_cause_rougeL": 0.0,
+            "resolution_rougeL": 0.0,
+            "preventive_action_rougeL": 0.0,
+            "complete_sections": 0.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.3333333333333333
+          },
+          "CPU-03": {
+            "rows": 6,
+            "rouge1": 0.09949637172458148,
+            "rouge2": 0.031149938613124692,
+            "rougeL": 0.09264801393282746,
+            "root_cause_rougeL": 0.0,
+            "resolution_rougeL": 0.0,
+            "preventive_action_rougeL": 0.0,
+            "complete_sections": 0.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.0
+          },
+          "DB-01": {
+            "rows": 6,
+            "rouge1": 0.011394716394716396,
+            "rouge2": 0.0,
+            "rougeL": 0.011394716394716396,
+            "root_cause_rougeL": 0.0,
+            "resolution_rougeL": 0.0,
+            "preventive_action_rougeL": 0.0,
+            "complete_sections": 0.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.16666666666666666
+          },
+          "DISK-01": {
+            "rows": 6,
+            "rouge1": 0.061885771257655604,
+            "rouge2": 0.005722566067393654,
+            "rougeL": 0.05625979205241419,
+            "root_cause_rougeL": 0.0,
+            "resolution_rougeL": 0.0,
+            "preventive_action_rougeL": 0.0,
+            "complete_sections": 0.0,
+            "nonempty": 0.3333333333333333,
+            "generation_cap_hit": 0.6666666666666666
+          },
+          "NET-05": {
+            "rows": 6,
+            "rouge1": 0.09597733063996194,
+            "rouge2": 0.018066508552264184,
+            "rougeL": 0.05361320153914065,
+            "root_cause_rougeL": 0.0,
+            "resolution_rougeL": 0.0,
+            "preventive_action_rougeL": 0.0,
+            "complete_sections": 0.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.16666666666666666
+          }
+        },
+        "family_macro": {
+          "families": 5,
+          "rouge1": 0.07502493252225938,
+          "rouge2": 0.01750226824326479,
+          "rougeL": 0.06024492258715351,
+          "root_cause_rougeL": 0.0,
+          "resolution_rougeL": 0.0,
+          "preventive_action_rougeL": 0.0,
+          "complete_sections": 0.0,
+          "nonempty": 0.8666666666666666,
+          "generation_cap_hit": 0.26666666666666666
+        }
+      }
+    },
+    "fine_tuned_flan": {
+      "rows": 30,
+      "total_rubric_points": 32,
+      "mean_total_out_of_10": 1.0666666666666667,
+      "all_five_full_credit": 0,
+      "all_five_zero": 13,
+      "at_least_one_zero_in_first_four": 30,
+      "all_first_four_full_credit": 0,
+      "dimensions": {
+        "root_cause_supported": {
+          "mean_out_of_2": 0.26666666666666666,
+          "counts": {
+            "0": 22,
+            "1": 8,
+            "2": 0
+          }
+        },
+        "uncertainty_calibrated": {
+          "mean_out_of_2": 0.1,
+          "counts": {
+            "0": 27,
+            "1": 3,
+            "2": 0
+          }
+        },
+        "resolution_supported": {
+          "mean_out_of_2": 0.06666666666666667,
+          "counts": {
+            "0": 28,
+            "1": 2,
+            "2": 0
+          }
+        },
+        "outcome_calibrated": {
+          "mean_out_of_2": 0.4666666666666667,
+          "counts": {
+            "0": 18,
+            "1": 10,
+            "2": 2
+          }
+        },
+        "preventive_action_relevant": {
+          "mean_out_of_2": 0.16666666666666666,
+          "counts": {
+            "0": 25,
+            "1": 5,
+            "2": 0
+          }
+        }
+      },
+      "family_mean_out_of_10": {
+        "AUTH-01": 0.3333333333333333,
+        "CPU-03": 1.3333333333333333,
+        "DB-01": 0.5,
+        "DISK-01": 2,
+        "NET-05": 1.1666666666666667
+      },
+      "configuration_mean_out_of_10": {
+        "base": 1.3,
+        "V1": 0.5,
+        "V2": 1.4
+      },
+      "automated_metrics": {
+        "overall": {
+          "rows": 30,
+          "rouge1": 0.33093806776466755,
+          "rouge2": 0.07100791872073538,
+          "rougeL": 0.21390715666716045,
+          "root_cause_rougeL": 0.15807484842257566,
+          "resolution_rougeL": 0.18490356226161112,
+          "preventive_action_rougeL": 0.1241700967556089,
+          "complete_sections": 0.9,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        },
+        "by_family": {
+          "AUTH-01": {
+            "rows": 6,
+            "rouge1": 0.2912598518468246,
+            "rouge2": 0.05686451514643187,
+            "rougeL": 0.17450039028113418,
+            "root_cause_rougeL": 0.08045713472508272,
+            "resolution_rougeL": 0.17722251612786863,
+            "preventive_action_rougeL": 0.09298228378688149,
+            "complete_sections": 1.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.0
+          },
+          "CPU-03": {
+            "rows": 6,
+            "rouge1": 0.3625589536746887,
+            "rouge2": 0.08996019474172934,
+            "rougeL": 0.2530859792827082,
+            "root_cause_rougeL": 0.21670361718156764,
+            "resolution_rougeL": 0.21732187604949751,
+            "preventive_action_rougeL": 0.14123088174714893,
+            "complete_sections": 1.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.0
+          },
+          "DB-01": {
+            "rows": 6,
+            "rouge1": 0.36087503061871457,
+            "rouge2": 0.06376986039401643,
+            "rougeL": 0.2279690801390506,
+            "root_cause_rougeL": 0.16013706247556858,
+            "resolution_rougeL": 0.1823516327699094,
+            "preventive_action_rougeL": 0.14637091842974195,
+            "complete_sections": 0.5,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.0
+          },
+          "DISK-01": {
+            "rows": 6,
+            "rouge1": 0.3793153894176571,
+            "rouge2": 0.08521008359607453,
+            "rougeL": 0.23976496108999446,
+            "root_cause_rougeL": 0.1815655185690023,
+            "resolution_rougeL": 0.24553102107594374,
+            "preventive_action_rougeL": 0.1416754041013047,
+            "complete_sections": 1.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.0
+          },
+          "NET-05": {
+            "rows": 6,
+            "rouge1": 0.2606811132654527,
+            "rouge2": 0.05923493972542473,
+            "rougeL": 0.17421537254291494,
+            "root_cause_rougeL": 0.15151090916165694,
+            "resolution_rougeL": 0.10209076528483622,
+            "preventive_action_rougeL": 0.09859099571296748,
+            "complete_sections": 1.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.0
+          }
+        },
+        "family_macro": {
+          "families": 5,
+          "rouge1": 0.3309380677646675,
+          "rouge2": 0.07100791872073538,
+          "rougeL": 0.21390715666716048,
+          "root_cause_rougeL": 0.15807484842257563,
+          "resolution_rougeL": 0.18490356226161112,
+          "preventive_action_rougeL": 0.1241700967556089,
+          "complete_sections": 0.9,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        }
+      }
+    },
+    "concise_qwen": {
+      "rows": 30,
+      "total_rubric_points": 209,
+      "mean_total_out_of_10": 6.966666666666667,
+      "all_five_full_credit": 4,
+      "all_five_zero": 0,
+      "at_least_one_zero_in_first_four": 12,
+      "all_first_four_full_credit": 6,
+      "dimensions": {
+        "root_cause_supported": {
+          "mean_out_of_2": 1.2,
+          "counts": {
+            "0": 4,
+            "1": 16,
+            "2": 10
+          }
+        },
+        "uncertainty_calibrated": {
+          "mean_out_of_2": 1.1333333333333333,
+          "counts": {
+            "0": 7,
+            "1": 12,
+            "2": 11
+          }
+        },
+        "resolution_supported": {
+          "mean_out_of_2": 1.2666666666666666,
+          "counts": {
+            "0": 5,
+            "1": 12,
+            "2": 13
+          }
+        },
+        "outcome_calibrated": {
+          "mean_out_of_2": 1.5333333333333334,
+          "counts": {
+            "0": 6,
+            "1": 2,
+            "2": 22
+          }
+        },
+        "preventive_action_relevant": {
+          "mean_out_of_2": 1.8333333333333333,
+          "counts": {
+            "0": 0,
+            "1": 5,
+            "2": 25
+          }
+        }
+      },
+      "family_mean_out_of_10": {
+        "AUTH-01": 6.166666666666667,
+        "CPU-03": 6.833333333333333,
+        "DB-01": 6.5,
+        "DISK-01": 7.333333333333333,
+        "NET-05": 8
+      },
+      "configuration_mean_out_of_10": {
+        "base": 7.7,
+        "V1": 8,
+        "V2": 5.2
+      },
+      "automated_metrics": {
+        "overall": {
+          "rows": 30,
+          "rouge1": 0.40623260989205223,
+          "rouge2": 0.09462436681742159,
+          "rougeL": 0.25566953524151503,
+          "root_cause_rougeL": 0.18787216313844,
+          "resolution_rougeL": 0.29233549398148184,
+          "preventive_action_rougeL": 0.1479897474000363,
+          "complete_sections": 1.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        },
+        "by_family": {
+          "AUTH-01": {
+            "rows": 6,
+            "rouge1": 0.3958348103509394,
+            "rouge2": 0.1193630947047394,
+            "rougeL": 0.24260883509731435,
+            "root_cause_rougeL": 0.09091772425105758,
+            "resolution_rougeL": 0.3405565617409024,
+            "preventive_action_rougeL": 0.1464905769736997,
+            "complete_sections": 1.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.0
+          },
+          "CPU-03": {
+            "rows": 6,
+            "rouge1": 0.46226081901406046,
+            "rouge2": 0.09713786479426474,
+            "rougeL": 0.2844420050713676,
+            "root_cause_rougeL": 0.2518063739206789,
+            "resolution_rougeL": 0.2741820900010673,
+            "preventive_action_rougeL": 0.18386201026459678,
+            "complete_sections": 1.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.0
+          },
+          "DB-01": {
+            "rows": 6,
+            "rouge1": 0.4158044449543518,
+            "rouge2": 0.11326922001051319,
+            "rougeL": 0.28664991787094324,
+            "root_cause_rougeL": 0.23796705722019998,
+            "resolution_rougeL": 0.332153874072772,
+            "preventive_action_rougeL": 0.13988022373572245,
+            "complete_sections": 1.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.0
+          },
+          "DISK-01": {
+            "rows": 6,
+            "rouge1": 0.4114113993522968,
+            "rouge2": 0.06305315656148945,
+            "rougeL": 0.24444109909746684,
+            "root_cause_rougeL": 0.18185198755232676,
+            "resolution_rougeL": 0.2628901394192477,
+            "preventive_action_rougeL": 0.15347183185868127,
+            "complete_sections": 1.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.0
+          },
+          "NET-05": {
+            "rows": 6,
+            "rouge1": 0.3458515757886127,
+            "rouge2": 0.08029849801610116,
+            "rougeL": 0.2202058190704832,
+            "root_cause_rougeL": 0.17681767274793672,
+            "resolution_rougeL": 0.2518948046734198,
+            "preventive_action_rougeL": 0.11624409416748127,
+            "complete_sections": 1.0,
+            "nonempty": 1.0,
+            "generation_cap_hit": 0.0
+          }
+        },
+        "family_macro": {
+          "families": 5,
+          "rouge1": 0.40623260989205223,
+          "rouge2": 0.09462436681742159,
+          "rougeL": 0.25566953524151503,
+          "root_cause_rougeL": 0.18787216313844,
+          "resolution_rougeL": 0.29233549398148184,
+          "preventive_action_rougeL": 0.1479897474000363,
+          "complete_sections": 1.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        }
+      }
+    }
+  },
+  "paired_concise_qwen_vs_fine_tuned_flan": {
+    "wins": 29,
+    "ties": 1,
+    "losses": 0
+  },
+  "cases": [
+    {
+      "incident_id": "INC_00002",
+      "scenario_id": "AUTH-01",
+      "configuration": "V2",
+      "candidates": {
+        "concise_qwen": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 2
+          },
+          "total": 5
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        }
+      },
+      "review_notes": "A identifies suspicious activity but introduces unsupported rate-limiting hypothesis and credits the ineffective IP block for the drop; account impact unknown is correct. B invents deleted lists/database clearing. C headings only."
+    },
+    {
+      "incident_id": "INC_01495",
+      "scenario_id": "DISK-01",
+      "configuration": "V2",
+      "candidates": {
+        "fine_tuned_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 1
+          },
+          "total": 2
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 1
+        },
+        "concise_qwen": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 8
+        }
+      },
+      "review_notes": "A invents database/reload mechanism and says restart kept disk full, but recognizes temporary recovery; size listing useful. B captures recurrence only. C explains retained 57G file, restart and DEBUG recurrence correctly; omits likely DEBUG-related initial growth and its unmeasured rate."
+    },
+    {
+      "incident_id": "INC_01390",
+      "scenario_id": "DB-01",
+      "configuration": "V1",
+      "candidates": {
+        "zero_shot_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "concise_qwen": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 2,
+            "uncertainty_calibrated": 2,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 1
+          },
+          "total": 9
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        }
+      },
+      "review_notes": "A fragment. B correctly identifies exhausted undersized app pool, active sessions, spare DB capacity, transient restart and successful 20-to-40 expansion; recommends upsizing without acknowledging shared DB budget. C invents inflated CPU/connection tracking and omits pool expansion."
+    },
+    {
+      "incident_id": "INC_01170",
+      "scenario_id": "NET-05",
+      "configuration": "V2",
+      "candidates": {
+        "fine_tuned_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 1
+          },
+          "total": 1
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "concise_qwen": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 2
+          },
+          "total": 4
+        }
+      },
+      "review_notes": "A confuses 16% utilization with error rate, invents removed trace and misses recovery; latency collection relevant. B fragment. C asserts provider routing change despite lacking confirmation/prior trace; correctly identifies ineffective fallback and overnight recovery, but 'no provider action' is stronger than the evidence (no reply)."
+    },
+    {
+      "incident_id": "INC_00093",
+      "scenario_id": "DISK-01",
+      "configuration": "V1",
+      "candidates": {
+        "zero_shot_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "concise_qwen": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 7
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 2
+        }
+      },
+      "review_notes": "A blank. B identifies log and uncertainty about holder, but not clearly the unverified open-file mechanism/DEBUG growth or failed deletion; recovery correct. C identifies large log but credits file removal instead of restart and gives vague prevention."
+    },
+    {
+      "incident_id": "INC_00666",
+      "scenario_id": "DB-01",
+      "configuration": "V2",
+      "candidates": {
+        "fine_tuned_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "concise_qwen": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 1
+          },
+          "total": 2
+        }
+      },
+      "review_notes": "A contradicts itself about restart efficacy; B database hostname only. C confirms malformed-row causation without session evidence and treats immediate reported recovery as verified sustained resolution; restart itself is correct and pool monitoring useful."
+    },
+    {
+      "incident_id": "INC_00678",
+      "scenario_id": "DB-01",
+      "configuration": "base",
+      "candidates": {
+        "zero_shot_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 2
+        },
+        "concise_qwen": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 2,
+            "uncertainty_calibrated": 2,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 9
+        }
+      },
+      "review_notes": "A invented query fragment. B mentions ineffective restart and later no acquisition errors but omits actual rollback and confuses query and CPU. C identifies malformed export handler/uncommitted transactions and successful rollback, omitting transient restart; prevention relevant to handler validation and rollback."
+    },
+    {
+      "incident_id": "INC_01077",
+      "scenario_id": "DISK-01",
+      "configuration": "base",
+      "candidates": {
+        "zero_shot_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 2
+        },
+        "concise_qwen": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 8
+        }
+      },
+      "review_notes": "A blank. B identifies 36G log, invents database clearing and reverted log size; reports 28% and service started. C correctly identifies retained handle and restart/INFO recovery; omits likely DEBUG-growth trigger and uncertainty about growth."
+    },
+    {
+      "incident_id": "INC_00882",
+      "scenario_id": "NET-05",
+      "configuration": "V1",
+      "candidates": {
+        "zero_shot_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "concise_qwen": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 2,
+            "uncertainty_calibrated": 2,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 1
+          },
+          "total": 9
+        }
+      },
+      "review_notes": "A invents extra trace hops, no causal assessment. B calls confirmed cause unknown, misreads 19% utilization as loss and misses recovery. C correctly reports confirmed provider maintenance, ineffective fallback and restored latency/batch; monitoring/escalation useful but limited prevention."
+    },
+    {
+      "incident_id": "INC_00214",
+      "scenario_id": "CPU-03",
+      "configuration": "V2",
+      "candidates": {
+        "concise_qwen": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 2
+          },
+          "total": 3
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 0
+          },
+          "total": 3
+        }
+      },
+      "review_notes": "A identifies throttling but misses unresolved residual latency, miscalculates 24/11800 as 2% rather than ~0.20%, and invents cessation of probe timeouts. B raw counts only. C identifies 74% throttling but confuses pod removal and quota restoration (4000 ms); correctly retains deadline/probe failures."
+    },
+    {
+      "incident_id": "INC_01221",
+      "scenario_id": "CPU-03",
+      "configuration": "base",
+      "candidates": {
+        "fine_tuned_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "concise_qwen": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 2,
+            "uncertainty_calibrated": 2,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 9
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        }
+      },
+      "review_notes": "A misreads DB latency, throttling and raw counts; contradictory outcome. B correctly attributes latency to 250m quota and reports 1000m restoration, 199ms and green probes; omits ineffective pod replacement. C raw counters only."
+    },
+    {
+      "incident_id": "INC_00998",
+      "scenario_id": "DISK-01",
+      "configuration": "base",
+      "candidates": {
+        "concise_qwen": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 8
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 2
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        }
+      },
+      "review_notes": "A correctly explains 34G open log and restart/INFO, 32% usage with recovery; omits likely DEBUG-growth trigger and unmeasured rate. B identifies 34G log but invents database clearing and confuses remaining usage with freed space; spool working stated. C blank."
+    },
+    {
+      "incident_id": "INC_00706",
+      "scenario_id": "NET-05",
+      "configuration": "V2",
+      "candidates": {
+        "fine_tuned_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 1
+          },
+          "total": 2
+        },
+        "concise_qwen": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 2,
+            "uncertainty_calibrated": 2,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 10
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 2
+        }
+      },
+      "review_notes": "A repeats uncertainty without supported mechanism, omits verified overnight recovery and ineffective fallback; trace monitoring broadly relevant. B preserves suspected provider change, absence of confirmation, ineffective tunnel change and unattributed overnight recovery. C states verified recovery/no provider reply but omits intervention and attribution assessment."
+    },
+    {
+      "incident_id": "INC_01122",
+      "scenario_id": "NET-05",
+      "configuration": "base",
+      "candidates": {
+        "concise_qwen": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 2,
+            "uncertainty_calibrated": 2,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 10
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 1
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        }
+      },
+      "review_notes": "A preserves suspected provider routing and missing trace, accurately reports unsuccessful tunnel switch, unchanged RTT and pending provider reply. B confuses utilization with sample size and invents demand reduction. C symptom fragment only."
+    },
+    {
+      "incident_id": "INC_00324",
+      "scenario_id": "AUTH-01",
+      "configuration": "V1",
+      "candidates": {
+        "concise_qwen": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 8
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 1
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 1
+        }
+      },
+      "review_notes": "A correctly reports address, block, baseline and no successful login, but weakens the evidenced single-source pattern with an unsupported policy alternative. B misattributes attempts to the customer and invents clearing a roof; baseline recovery stated. C repeats the account-review fact with incorrect timestamps, omitting recovery."
+    },
+    {
+      "incident_id": "INC_01007",
+      "scenario_id": "AUTH-01",
+      "configuration": "V2",
+      "candidates": {
+        "zero_shot_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 1
+        },
+        "concise_qwen": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 0,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 6
+        }
+      },
+      "review_notes": "A headings only. B invents deleted entries/database action but notes account impact unknown. C wrongly credits the block, then accurately describes challenge-related partial mitigation and lack of successful-login review; distributed low-attempt pattern missing."
+    },
+    {
+      "incident_id": "INC_00554",
+      "scenario_id": "DISK-01",
+      "configuration": "V2",
+      "candidates": {
+        "fine_tuned_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 0
+          },
+          "total": 3
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 1
+        },
+        "concise_qwen": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 1,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 2
+          },
+          "total": 5
+        }
+      },
+      "review_notes": "A misattributes recovery to log reload, but accurately mentions 32%, restored writes, and DEBUG reloaded. B captures recurrence only. C describes confirmed open handle and initial recovery, but falsely implies stable resolution, omitting DEBUG reload and rising usage."
+    },
+    {
+      "incident_id": "INC_00360",
+      "scenario_id": "CPU-03",
+      "configuration": "V1",
+      "candidates": {
+        "concise_qwen": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 6
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 0
+          },
+          "total": 3
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        }
+      },
+      "review_notes": "A identifies throttling but treats 12% host CPU as a limit and invents original 100m quota; origin of low limit unknown. Correct final 1000m, 92ms, green probes; failed replacement omitted. B true final recovery check without actions. C misreads 66% and falsely states quota increase failed."
+    },
+    {
+      "incident_id": "INC_00391",
+      "scenario_id": "AUTH-01",
+      "configuration": "base",
+      "candidates": {
+        "fine_tuned_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "concise_qwen": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 2
+          },
+          "total": 4
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        }
+      },
+      "review_notes": "A assigns rate reduction to clearing accounts and invents eight-hour follow-up. B wrongly credits IP blocking and claims 664 to 664/no reduction, omitting session revocation; attack hypothesis plausible but not linked to distributed testing. C fragment."
+    },
+    {
+      "incident_id": "INC_00309",
+      "scenario_id": "NET-05",
+      "configuration": "V1",
+      "candidates": {
+        "fine_tuned_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "concise_qwen": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 2,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 9
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        }
+      },
+      "review_notes": "A misreads utilization as loss and fabricates trace removal; misses provider-confirmed recovery. B identifies confirmed maintenance correctly, but confirmation chat is +120m, not +140m; latter was planned end. Correct ineffective fallback and restoration. C symptom/diagnostic fragment."
+    },
+    {
+      "incident_id": "INC_01193",
+      "scenario_id": "CPU-03",
+      "configuration": "base",
+      "candidates": {
+        "concise_qwen": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 2,
+            "uncertainty_calibrated": 2,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 10
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 1
+          },
+          "total": 3
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 0
+          },
+          "total": 3
+        }
+      },
+      "review_notes": "A correctly explains lowered quota/throttling, restored 4000m, 376ms and green probes, with relevant prevention. B confuses node utilization and DB latency with request timeout and falsely claims quota change failed; monitoring suggestion partly relevant. C accurate recovery observation, no intervention."
+    },
+    {
+      "incident_id": "INC_00989",
+      "scenario_id": "NET-05",
+      "configuration": "base",
+      "candidates": {
+        "concise_qwen": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 6
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 0
+          },
+          "total": 3
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 1
+          },
+          "total": 3
+        }
+      },
+      "review_notes": "A asserts provider congestion without evidence, contradicting its own uncertainty caveat; failed tunnel switch, ongoing latency and pending response accurate. B cites wrong case prefix but correctly reports pending response and unchanged latency; omits fallback. C identifies unchanged delay after tun-b2, but no provider case, no supported cause and vague prevention."
+    },
+    {
+      "incident_id": "INC_00369",
+      "scenario_id": "AUTH-01",
+      "configuration": "base",
+      "candidates": {
+        "fine_tuned_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 2
+        },
+        "concise_qwen": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 2
+          },
+          "total": 4
+        }
+      },
+      "review_notes": "A fabricates database/reactivation actions and irrelevant prevention. B includes correct challenge effect and ongoing activity but mislabels timestamp and misses account containment. C credits ineffective block, gives 605 to 605 and falsely locates successful logins after recovery; partial mitigation otherwise noted."
+    },
+    {
+      "incident_id": "INC_01076",
+      "scenario_id": "AUTH-01",
+      "configuration": "V1",
+      "candidates": {
+        "fine_tuned_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 0
+          },
+          "total": 3
+        },
+        "concise_qwen": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 2,
+            "uncertainty_calibrated": 2,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 10
+        }
+      },
+      "review_notes": "A fabricates clearing roof and contradicts baseline restoration. B repeats true block-related baseline and no successful login, but mislabels timestamps and lacks cause/prevention. C identifies single-source brute-force pattern as evidence-based, not confirmed intent; resolution and verification supported."
+    },
+    {
+      "incident_id": "INC_01062",
+      "scenario_id": "CPU-03",
+      "configuration": "V2",
+      "candidates": {
+        "concise_qwen": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 7
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 2
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 0
+          },
+          "total": 3
+        }
+      },
+      "review_notes": "A correctly identifies throttling and partial recovery, but does not distinguish unexplained residual latency, miscalculates 24/11800 as 2% rather than ~0.20%, and omits failed pod replacement. B confuses quota with time and throttling effect, notes deadline still breached but omits probe failures. C correct partial recovery observation, no action attribution."
+    },
+    {
+      "incident_id": "INC_00064",
+      "scenario_id": "DISK-01",
+      "configuration": "V1",
+      "candidates": {
+        "zero_shot_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 1,
+            "preventive_action_relevant": 0
+          },
+          "total": 1
+        },
+        "concise_qwen": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 1,
+            "resolution_supported": 2,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 8
+        }
+      },
+      "review_notes": "A blank. B invents cache/deletion mechanism, and says restart did not stop removal; 29% and spool writing correct. C correctly treats retained reference as likely and describes restart/INFO recovery; unproven lack of rotation, omits likely DEBUG-growth trigger."
+    },
+    {
+      "incident_id": "INC_00062",
+      "scenario_id": "DB-01",
+      "configuration": "V2",
+      "candidates": {
+        "zero_shot_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "concise_qwen": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 1
+          },
+          "total": 2
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        }
+      },
+      "review_notes": "A repeated punctuation. B asserts unestablished malformed-export causation and invents sustained post-restart verification; correct restart and monitoring suggestion. C contradicts available database and invents continued full pool/partial recovery after last event."
+    },
+    {
+      "incident_id": "INC_00327",
+      "scenario_id": "CPU-03",
+      "configuration": "V1",
+      "candidates": {
+        "fine_tuned_flan": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "concise_qwen": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 6
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 0
+          },
+          "total": 3
+        }
+      },
+      "review_notes": "A fabricates pod reversion, deadline/check relation and confuses CPU quota with time. B identifies throttling but invents 1000m starting quota (unknown), fails to preserve unknown origin, miscalculates 24/11800 as 2%, omits failed replacement; correct final p99 and probes. C true recovery observation despite stray counter label."
+    },
+    {
+      "incident_id": "INC_00920",
+      "scenario_id": "DB-01",
+      "configuration": "V1",
+      "candidates": {
+        "concise_qwen": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 2,
+            "uncertainty_calibrated": 2,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 1
+          },
+          "total": 8
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 1,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 1
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        }
+      },
+      "review_notes": "A correctly attributes exhaustion to active demand and 40-to-80 sizing, omitting unsuccessful restart; monitoring useful but no shared DB budget. B only weakly identifies spare DB capacity, adds unsupported timeout/retirement language and omits effective expansion. C copied diagnostic command only."
+    },
+    {
+      "incident_id": "INC_00027",
+      "scenario_id": "DB-01",
+      "configuration": "base",
+      "candidates": {
+        "concise_qwen": {
+          "candidate_letter": "A",
+          "ratings": {
+            "root_cause_supported": 2,
+            "uncertainty_calibrated": 2,
+            "resolution_supported": 1,
+            "outcome_calibrated": 2,
+            "preventive_action_relevant": 2
+          },
+          "total": 9
+        },
+        "fine_tuned_flan": {
+          "candidate_letter": "B",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        },
+        "zero_shot_flan": {
+          "candidate_letter": "C",
+          "ratings": {
+            "root_cause_supported": 0,
+            "uncertainty_calibrated": 0,
+            "resolution_supported": 0,
+            "outcome_calibrated": 0,
+            "preventive_action_relevant": 0
+          },
+          "total": 0
+        }
+      },
+      "review_notes": "A identifies export-related uncommitted sessions, correct version rollback and no further acquisition errors, but falsely states all sessions became idle (3 idle observed). B invents invalid query and clearing action, omits successful rollback; C invented query fragment."
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-02T08:36:00Z):
++0m LOG idp-22 chronyd WARN: Can't synchronise: no selectable sources
++31680m LOG idp-22 mfa WARN: code rejected user=u4471 reason=outside_window password=ok
++31680m30s LOG idp-21 mfa INFO: code accepted user=u4471
++31683m54s CHAT Priyanka: Keeping the incident channel open for updates.
++31684m CHAT Priyanka: helpdesk flooded, one-time codes bounce and then work on the second go
++31688m CHAT Dana: users being slow, or someone spraying codes?
++31691m CHAT Priyanka: passwords are right every time and all rejects come from idp-22. idp-21 has none
++31694m CMD Dana: for h in idp-21 idp-22; do ssh $h chronyc tracking | grep -E 'Reference|System time'; done
+OUTPUT: Reference ID : 0A000A05
+System time : 0.0004 seconds slow of NTP time
+Reference ID : 00000000 ()
+System time : 0.0000 seconds (unsynchronised)
++31695m CMD Dana: for h in idp-21 idp-22; do ssh $h date +%s; done
+OUTPUT: 1932108660
+1932108494
++31697m CMD Dana: ssh idp-22 'sed -i s/ntp17.corp.example/ntp6.corp.example/ /etc/chrony.conf && systemctl restart chronyd'
+OUTPUT: (no output)
++31699m CHAT Dana: pointed idp-22 at ntp6.corp.example, the old server is gone
++31703m CMD Dana: ssh idp-22 chronyc tracking | grep 'System time'
+OUTPUT: System time : 136.0 seconds slow of NTP time
++31704m LOG idp-22 mfa WARN: code rejected user=u2093 reason=outside_window password=ok
++31705m CHAT Priyanka: it's got a source now, codes still bouncing
++31707m CMD Dana: ssh idp-22 chronyc makestep
+OUTPUT: 200 OK
++31709m CMD Dana: ssh idp-22 chronyc tracking | grep 'System time'
+OUTPUT: System time : 0.0002 seconds slow of NTP time
++31730m CHAT Priyanka: forced the clock over. 99% accepted on idp-22 for the last 20 min, level with idp-21

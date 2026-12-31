@@ -1,0 +1,127 @@
+{
+  "source_fields": [
+    "logs",
+    "chat_transcript",
+    "commands_executed"
+  ],
+  "model_columns": [
+    "incident_id",
+    "input_text",
+    "target_text"
+  ],
+  "seed": 42,
+  "splits": {
+    "train": {
+      "rows": 900,
+      "events": {
+        "log": 4390,
+        "chat": 5856,
+        "command": 3200
+      },
+      "input_words": {
+        "min": 88,
+        "median": 222,
+        "p95": 268,
+        "p99": 287,
+        "max": 308
+      },
+      "target_words": {
+        "min": 46,
+        "median": 90,
+        "p95": 112,
+        "p99": 118,
+        "max": 118
+      },
+      "raw_csv_sha256": "8f109498411d5c869cab0cf4a10625978bf96c9654433acf67346267de28fd84",
+      "model_ready_csv_sha256": "a72f457b5b2521cb9a69b0d7b73d0f0cf0f9cf22687230e5ed4aa7eada316b6b"
+    },
+    "val": {
+      "rows": 300,
+      "events": {
+        "log": 1571,
+        "chat": 1979,
+        "command": 1400
+      },
+      "input_words": {
+        "min": 181,
+        "median": 245,
+        "p95": 307,
+        "p99": 325,
+        "max": 333
+      },
+      "target_words": {
+        "min": 47,
+        "median": 90,
+        "p95": 95,
+        "p99": 98,
+        "max": 98
+      },
+      "raw_csv_sha256": "46715d361de254c3a802c4f4af3d1625874ea60d0cbbb96ac71cb5e17b0089ef",
+      "model_ready_csv_sha256": "ec1f904cef612a06648e71bf3f7067ad49a30e54538fd2bcc97beef65ad66c03"
+    },
+    "test": {
+      "rows": 300,
+      "events": {
+        "log": 1477,
+        "chat": 2049,
+        "command": 1034
+      },
+      "input_words": {
+        "min": 113,
+        "median": 226,
+        "p95": 268,
+        "p99": 278,
+        "max": 297
+      },
+      "target_words": {
+        "min": 58,
+        "median": 85,
+        "p95": 106,
+        "p99": 114,
+        "max": 114
+      },
+      "raw_csv_sha256": "fb8f1dc00d1937d13d909f4b1811c730f9730814b86857b31e28be4ba9514132",
+      "model_ready_csv_sha256": "31477be58935a9d7e55f832d2b6973053d61cff57bc80483b11a0fe593389e08"
+    }
+  },
+  "split_manifest": {
+    "seed": 42,
+    "per_family": 60,
+    "scenario_families": {
+      "train": [
+        "AUTH-02",
+        "AUTH-04",
+        "AUTH-05",
+        "CPU-01",
+        "CPU-02",
+        "CPU-04",
+        "DB-02",
+        "DB-04",
+        "DB-05",
+        "DISK-03",
+        "DISK-04",
+        "DISK-05",
+        "NET-02",
+        "NET-03",
+        "NET-04"
+      ],
+      "val": [
+        "AUTH-03",
+        "CPU-05",
+        "DB-03",
+        "DISK-02",
+        "NET-01"
+      ],
+      "test": [
+        "AUTH-01",
+        "CPU-03",
+        "DB-01",
+        "DISK-01",
+        "NET-05"
+      ]
+    },
+    "catalogue_sha256": "07383a0213249b7ddb7ef3e0377d2924d265b8e3e1abc8d5017efec2207b4fff"
+  },
+  "distinct_model_inputs": 1500,
+  "cross_split_input_overlap": false
+}

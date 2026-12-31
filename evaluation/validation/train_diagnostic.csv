@@ -1,0 +1,353 @@
+incident_id,evidence,reference,prediction
+INC_00087,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-26T16:59:00Z):
++0m LOG vm-892 rate-calc ERROR: server closed the connection unexpectedly (idle for 4085s)
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m12s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++145m CMD Marek: deployctl set-env rate-calc QUERY_TIMEOUT=60
+OUTPUT: rollout complete
++180m LOG vm-892 rate-calc ERROR: server closed the connection unexpectedly (idle for 3827s)
++180m6s LOG vm-892 rate-calc INFO: reconnected to pg-data-67, query ok
++180m39s CHAT Marek: Keeping the incident channel open for updates.
++180m45s CHAT Callum: Initial assessment only; need to check the evidence.
++181m CHAT Marek: connection still dropped after quiet spell despite longer query timeout
++185m CHAT Marek: rate-calc drops its db connection every now and then, 7 times today, roughly 180 min apart
++190m CMD Callum: psql -h pg-data-67 -c ""show idle_session_timeout""
+OUTPUT: 0
++191m CMD Callum: ssh pg-data-67 grep -c 'terminating connection' /var/log/postgresql/today.log
+OUTPUT: 0
++192m CHAT Callum: nothing on the db side, no terminations logged and no idle limit configured
++195m CHAT Callum: my money's on fw-core-74 expiring quiet flows
++198m CHAT Marek: could be the pooler as well. can't see fw-core-74 logs, security owns that, ticket's in
++205m CMD Marek: deployctl set-env rate-calc PGKEEPALIVES_IDLE=300
+OUTPUT: rollout complete
++206m CHAT Marek: turned on tcp keepalives every 300s in the client
++226m CHAT Marek: 20 min clean, closing this","Root cause: The root cause is unconfirmed. Connections were lost after inactivity; the database had no configured idle-session timeout and no termination was recorded. An idle timeout on fw-core-74 or in the connection pooler may be responsible; neither has been examined.
+Resolution: Increasing the query timeout did not prevent the next idle connection failure. TCP keepalives were enabled at 300-second intervals. Their effect is unverified: the 20-minute check was shorter than the typical 180-minute interval between errors.
+Preventive action: Obtain the fw-core-74 idle-timeout setting and logs, and review the pooler configuration. Monitor for at least several typical error intervals before closing the incident.","Root cause: Connections with fw-core-74 running a query on fw-core-74 kept receiving idle-session timeouts, which caused the connection to be lost. The connection errors in rate-calc were a consequence of the longer query timeout. Resolution: TCP keepalives were enabled at 300-second intervals. The 20-minute check was shorter than the typical 180-minute interval between errors. Preventive action: Check the pooler configuration and the timeout setting before closing the incident. Alert on inactivity during an incident, not only on fw-core-74 idle-timeout."
+INC_00091,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-13T14:23:00Z):
++0m LOG ctl-02 autoscaler INFO: scaled billing 7 -> 18
++3m LOG pg-data-87 postgres FATAL: sorry, too many clients already
++4m LOG billing-r18 billing ERROR: startup failed: cannot open pool (min=15)
++6m CHAT Priyanka: pg-data-87 refusing clients. leak again?
++9m CMD Sven: psql -h pg-data-87 -c ""select state, count(*) from pg_stat_activity group by 1""
+OUTPUT: idle | 140
+active | 10
+idle in transaction | 0
++10m CMD Sven: psql -h pg-data-87 -c 'show max_connections'
+OUTPUT: 150
++11m CHAT Sven: don't think so, sessions are plain idle, none stuck mid-transaction, and spread evenly over the replicas
++13m CMD Priyanka: psql -h pg-data-87 -c ""alter system set max_connections = 300"" -c ""select pg_reload_conf()""
+OUTPUT: ALTER SYSTEM
+ t
++14m CHAT Priyanka: raised the server limit to 300
++18m LOG pg-data-87 postgres FATAL: sorry, too many clients already
++19m CHAT Priyanka: still refusing?? the command said it went through
++22m CHAT Sven: not sure why the setting did not help. cutting pool from 15 to 5 per replica instead
++25m CMD Sven: deployctl set-env billing DB_POOL=5
+OUTPUT: rollout complete
++45m CHAT Sven: 90 connections, all 18 replicas up, no refusals since the rollout","Root cause: Scaling billing from 7 to 18 replicas, each with a pool of 15, pushed total demand above the 150-connection server limit. The sampled sessions were not stuck in transactions and were distributed across replicas, which argues against a transaction leak.
+Resolution: The attempt to raise the limit to 300 did not stop the refusals; the reason was not established. Reducing each pool to 5 brought usage to 90 connections and allowed every replica to start without further refusals.
+Preventive action: Tie the autoscaler maximum to the connection budget, or place a shared connection pooler in front of the database. Check the active connection limit and whether a restart is required before relying on a configuration change.","Root cause: Scaling billing from 7 to 18 replicas, each with a pool of 15, pushed total demand above the 150-connection server limit. The sampled sessions were not stuck in transactions and were distributed across replicas, which argues against a transaction leak. Resolution: Increasing each connection to 5 brought total demand above the 150-connection limit. The pre-disable configuration did not help. Increasing each connection to 5 brought total demand above the 150-connection limit. Preventive action: Add pooling to the database to keep the maximum connection maximum and keep the same size as the database."
+INC_00130,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-27T12:03:00Z):
++0m LOG vm-446 billing WARN: Pause Full (Ergonomics) 4.0G->3.9G(4G) 2135ms
++6m LOG gw-01 gateway ERROR: 504 from billing after 15000ms
++10m CHAT Yuki: cpu 88% on billing. smells like load, adding 6 replicas
++12m CMD Yuki: deployctl scale billing --add 6
+OUTPUT: scaled, 6 new instances healthy
++81m LOG billing-new-1 billing WARN: Pause Full (Ergonomics) 4.0G->3.9G(4G) 2135ms
++86m CHAT Yuki: error rate halved after the new ones joined but now they're pausing too
++90m CMD Ines: gcstat --service billing --window 10m
+OUTPUT: time_in_gc=60% full_gc=46 reclaimed_per_full_avg=2%
++92m CHAT Ines: that isn't work, it's the collector. 60% of wall time
++101m CHAT Ines: raising max heap to 8G to buy time. did anyone grab a heap dump?
++102m CHAT Yuki: captured a heap dump; one response cache holds most of the retained objects and has no entry limit
++102m CMD Yuki: heap-analyzer --snapshot latest --retained-size
+OUTPUT: ResponseCache retains 76% of heap; max_entries=unbounded
++106m CMD Ines: deployctl set-env billing MAX_HEAP=8g
+OUTPUT: rollout complete
++166m CHAT Ines: timeouts gone, gc under 5%. old gen is still creeping up though, 166 MB an hour","Root cause: Repeated full garbage collections consumed 60% of wall time while reclaiming very little memory. Heap analysis identifies the unbounded ResponseCache as the retaining object, accounting for 76% of heap.
+Resolution: Adding 6 replicas helped only partly, since the new instances developed the same pauses. Increasing the heap to 8 GB stopped the timeouts. This is a temporary mitigation: retained memory still grows by 166 MB per hour.
+Preventive action: Bound or evict ResponseCache entries and monitor retained heap after collection.","Root cause: Reclaimed heap dumps consumed 76% of wall time while reclaiming very little memory. What retains the memory is not established, because no heap dump exists. Resolution: Adding 6 replicas helped only partly, since the new instances developed the same pauses. This is a temporary mitigation: retained memory still grows by 166 MB per hour. Preventive action: Collect heap dumps automatically at a memory threshold, use them to find the retained memory, and alert on post-collection heap."
+INC_00177,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-05-09T16:03:00Z):
++0m LOG pg-enrol-01 postgres PANIC: could not write to file pg_wal/xlogtemp.4410: No space left on device
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++1m LOG app-03 session-store ERROR: could not connect to pg-enrol-01: connection refused
++4m CHAT Callum: session-store says db connection refused, pg-enrol-01 crashed
++7m CMD Ines: rm -r /srv/pg/local_backups/old && systemctl start postgresql
+OUTPUT: (no output)
++10m CHAT Ines: volume's full. deleted old local backups, 18G back, db is up
++163m LOG pg-enrol-01 disk-alert WARN: /srv/pg usage 97%
++166m CHAT Ines: and it's nearly full again after 156 min
++182m CMD Callum: du -sh /srv/pg/pg_wal /srv/pg/base
+OUTPUT: 310G /srv/pg/pg_wal
+160G /srv/pg/base
++185m CMD Callum: psql -h pg-enrol-01 -c ""select slot_name, active, pg_size_pretty(pg_current_wal_lsn()-restart_lsn) from pg_replication_slots""
+OUTPUT: reporting_old_slot | f | 310 GB
++187m CHAT Callum: slot reporting_old_slot is inactive and hanging on to 310G of wal
++190m CHAT Ines: that replica was retired 4 weeks ago. safe to drop, checked with its owners
++193m CMD Callum: psql -h pg-enrol-01 -c ""select pg_drop_replication_slot('reporting_old_slot')"" -c checkpoint
+OUTPUT: CHECKPOINT
++199m CMD Callum: du -sh /srv/pg/pg_wal
+OUTPUT: 7G /srv/pg/pg_wal
++317m CHAT Callum: two hours on, usage flat at 33%","Root cause: Replication slot reporting_old_slot, left over from a replica retired 4 weeks earlier, forced pg-enrol-01 to keep 310 GB of write-ahead log, which filled the data volume and stopped the database. The connection errors in session-store were a consequence of the stopped database.
+Resolution: Clearing 18 GB of backups restarted the database, but the space was almost gone again 156 minutes later. Dropping the slot reduced the retained log to 7 GB, and disk usage remained at 33% over two hours.
+Preventive action: Add slot removal to the replica retirement checklist, cap the log a slot can retain, and alert on inactive slots.","Root cause: Replication slot reporting_old_slot, left over from a replica retired 4 weeks earlier, forced pg-enrol-01 to keep 310 GB of write-ahead log, which filled the database. The space was almost gone again 156 minutes later, and the connection errors in session-store were a consequence of the stopped database. Resolution: Clearing 18 GB of backups restarted the database, but the space was almost gone again 156 minutes later. Replication slot removal was a consequence of the stopped database. Preventive action: Add slot removal to the replica retirement checklist, keep the log a minimum, and alert on inactive slots."
+INC_00258,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-16T19:43:00Z):
++0m LOG vault-01 secrets INFO: wrote db/notify_hub_app version 5 to secret store
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++12m LOG pg-data-47 postgres ERROR: password authentication failed for user ""notify_hub_app"" client=10.42.3.173
++13m LOG pg-data-47 postgres INFO: connection authorized user=notify_hub_app client=10.42.3.34
++15m45s CHAT Ravi: Initial assessment only; need to check the evidence.
++16m CHAT Marek: 57% of notify-hub calls dying on db connect, the rest fine
++18m CHAT Ravi: someone guessing passwords against pg-data-47? log is full of rejects
++21m CHAT Marek: they're our own pods. forcing a secret resync
++22m CMD Marek: secretctl sync notify-hub
+OUTPUT: synced version 5
++25m LOG pg-data-47 postgres ERROR: password authentication failed for user ""notify_hub_app"" client=10.42.3.173
++26m CHAT Marek: sync says ok, rejects keep coming
++29m CMD Ravi: kubectl get pods -l app=notify-hub -o wide
+OUTPUT: notify-hub-55d-a  Running  30d  10.42.3.34
+notify-hub-55d-k  Running  28m  10.42.3.173
+(... 3 pods 30d, 4 pods 28m)
++31m CMD Ravi: secretctl verify db/notify_hub_app --against-database
+OUTPUT: stored version 5 rejected; retained version 4 accepted
++32m CHAT Ravi: the 4 newer pods fail, the 3 older pods still connect
++34m CMD Ravi: kubectl rollout restart deploy/notify-hub
+OUTPUT: deployment.apps/notify-hub restarted
++47m LOG pg-data-47 postgres ERROR: all notify-hub replicas rejected authentication after rollout
++49m CHAT Ravi: after the restart all pods now reject database logins. no successful calls","Root cause: The stored credential version 5 was invalid for pg-data-47, which still accepted version 4. Newer pods failed while older pods retained a working credential. The rejected connections came from the service's own pods.
+Resolution: Resynchronising the secret did not fix authentication. Restarting the pods spread the invalid credential to every replica; the outage worsened and remained unresolved.
+Preventive action: Verify newly stored credentials against the database and use a canary rollout before restarting all replicas.","Root cause: The secret resync was corrupted for authentication against pg-data-47, which had been using the secret code of notify_hub_app. The reason for the failure is unverified. The reason is unconfirmed: the pods were already running without authentication and the older pods had stopped using the secret code. Resolution: Resynchronising the secret did not stop the failure. Restarting all replicas did not stop the failure. Preventive action: Restart the replicas and restore credentials before restarting all replicas. Restart all replicas before restarting all replicas."
+INC_00318,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-16T20:28:00Z):
++0m LOG dns-01 netops INFO: resolver 10.0.0.53 decommissioned, change CHG-40718
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++40m LOG vm-753 form-intake ERROR: GET rates.vendor.example timed out after 2s phase=resolve
++42m39s CHAT Dana: Keeping the incident channel open for updates.
++42m45s CHAT Ines: Initial assessment only; need to check the evidence.
++43m CHAT Dana: form-intake timing out on calls to rates.vendor.example
++48m CMD Dana: deployctl set-env form-intake HTTP_TIMEOUT=30
+OUTPUT: rollout complete
++49m CHAT Dana: bumped client timeout 2s to 30s","Root cause: The calls timed out during name resolution; the connection to the decommissioned resolver remains unconfirmed.
+Resolution: The timeout was extended to 30 seconds, but its effect was not verified.
+Preventive action: Measure lookup and request latency before attributing the fault; verify the timeout change.","Root cause: The decommissioned resolver was decommissioned, and the timeout was extended to 30 seconds. Resolution: Extending the client timeout to 30 seconds reduced the timeout to 30 seconds. Preventive action: Test the decommissioned resolver's timeout and the timeout timeout before reverting."
+INC_00374,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-16T08:31:00Z):
++0m LOG nat-gw-01 kernel WARN: nf_conntrack: table full, dropping packet
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++1m LOG app-08 form-intake ERROR: connect to 198.51.100.24:443 timed out
++4m39s CHAT Sven: Keeping the incident channel open for updates.
++4m45s CHAT Marek: Initial assessment only; need to check the evidence.
++5m CHAT Sven: form-intake fails maybe 40% of new outbound connects. anything already open is happy
++9m CHAT Marek: link's at 13%, not bandwidth
++11m CMD Marek: ssh nat-gw-01 sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max
+OUTPUT: count = 262144
+max = 262144
++13m CMD Marek: ssh nat-gw-01 sysctl -w net.netfilter.nf_conntrack_max=524288
+OUTPUT: net.netfilter.nf_conntrack_max = 524288
++14m CHAT Marek: tracking table on nat-gw-01 was maxed, doubled it
++30m CHAT Sven: failures down to 5%
++190m LOG nat-gw-01 kernel WARN: nf_conntrack: table full, dropping packet
++192m CHAT Sven: peak hour and we're dropping again, for a couple of minutes at a time
++194m CMD Marek: ssh nat-gw-01 sysctl -n net.netfilter.nf_conntrack_count
+OUTPUT: 524288
++197m CMD Marek: ssh nat-gw-01 'timeout 60 conntrack -L | sort-by-src | head'
+OUTPUT: vm-527 419430 tracked connections
++200m CHAT Marek: per-source count completed, vm-527 alone has 419430 connections","Root cause: Gateway nat-gw-01 dropped new connections because its connection-tracking table had reached the 262144-entry limit. Reported link utilization was only 13%. vm-527 is the identified dominant source, with 419430 connections; why it opens them is not established.
+Resolution: Doubling the limit to 524288 reduced connection failures from 40% to 5%. The enlarged table still fills at peak and causes brief drops, so the problem is only partly resolved.
+Preventive action: Investigate connection lifecycle and rate on vm-527. Alert on table occupancy, and spread outbound traffic over more gateways if growth is confirmed.","Root cause: Gateway nat-gw-01 dropped new connections because its connection-tracking table had reached the 262144-entry limit. The connection failures were a consequence of the dropped connection. Resolution: Doubling the limit to 524288 reduced connection failures to 5%. The connection failures were a consequence of the dropped connection. Preventive action: Record per-source connection counts and collect per-source connection counts before removing them. Investigate table occupancy, and collect per-source connection counts before removing table occupancy."
+INC_00428,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-21T07:42:00Z):
++0m LOG dir-01 directory INFO: password changed account=svc-rate-calc by i.lee
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++55m LOG dir-01 directory WARN: account locked svc-rate-calc after 10 failures source=10.60.124.123
++59m45s CHAT Callum: Initial assessment only; need to check the evidence.
++60m CHAT Dana: svc-rate-calc got locked, someone brute forcing it? doc-search can't log in now
++63m CMD Dana: dirctl unlock svc-rate-calc
+OUTPUT: unlocked
++64m CHAT Dana: unlocked it, doc-search is back
++75m LOG dir-01 directory WARN: account locked svc-rate-calc after 10 failures source=10.60.124.123
++77m CHAT Dana: locked again, exactly 20 min after the first
++80m CMD Callum: dig +short -x 10.60.124.123
+OUTPUT: files-dr-60.corp.example.
++82m CMD Callum: ssh files-dr-60 'crontab -l -u batch; stat -c %y /etc/batch/cred'
+OUTPUT: */20 * * * * /opt/batch/pull-index.sh
+632 days before today
++83m CHAT Callum: that's clockwork. source is files-dr-60, our old standby, it still runs pull-index.sh
++87m CMD Callum: ssh files-dr-60 'crontab -r -u batch' && dirctl unlock svc-rate-calc
+OUTPUT: unlocked
++90m CHAT Callum: job's off and account unlocked
++150m CHAT Callum: three slots gone by without a lock, doc-search fine","Root cause: The pull-index.sh job on files-dr-60 kept logging in as svc-rate-calc with credentials stored before the password change, which triggered the lockouts. The attempts came from an internal scheduled task, not from an attacker.
+Resolution: Unlocking the account by itself failed, as it was locked again at the next run. Once the job was disabled, three scheduled intervals passed with no lockout and doc-search kept working.
+Preventive action: Maintain a list of where each service credential is used, consult it before rotation, and issue separate credentials per system. Retire files-dr-60 fully or bring it under configuration management.","Root cause: The password change was recorded by files-dr-60, which kept working with files-dr-60. The job was disabled and the account unlocked, but the job was stopped and doc-search was unlocked. Resolution: Unlocking the account by itself failed, as it was locked again about 20 minutes later. The job was disabled and the account unlocked, but doc-search was restored. Preventive action: Check the job listing and the job description before closing the incident. Retire files-dr-60 before closing the incident, and review the job listing before closing the incident."
+INC_00866,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-26T05:31:00Z):
++0m LOG vm-218 audit-extract INFO: started, tmpdir=/var/tmp/work
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++50m LOG vm-218 file-drop WARN: client aborted transfer, partial kept in /var/tmp/work
++140m LOG vm-218 session-store ERROR: cannot write pid file: no space left on device
++141m54s CHAT Marek: Keeping the incident channel open for updates.
++142m CHAT Marek: /var hit 100% on vm-218, session-store is down
++144m CMD Marek: df -h /var
+OUTPUT: /dev/vda3 60G 60G 0 100% /var
++146m CMD Marek: rm -rf /var/tmp/work/*
+OUTPUT: (no output)
++148m CMD Marek: systemctl start session-store
+OUTPUT: (no output)
++149m LOG vm-218 session-store INFO: started, ready
++149m CMD Marek: df --output=pcent /var
+OUTPUT: Use%
+43%
++150m CHAT Marek: emptied /var/tmp/work, session-store is back, disk 43%
++620m CHAT Yuki: disk has been flat since. what was in there? audit-extract spills there when it runs big
++624m CHAT Marek: didn't look, sorry, just wanted it up. file-drop parks half-finished files there too
++630m CHAT Yuki: monitoring only gives total usage, nothing per directory. so we can't tell","Root cause: Files in /var/tmp/work accounted for the space that filled /var. Which process wrote them is unconfirmed, because they were deleted before being examined. Candidates are temporary output from audit-extract and partial files left by file-drop.
+Resolution: Clearing the directory lowered usage to 43% and session-store started. Usage was unchanged about eight hours later.
+Preventive action: Record a size listing before deleting files during an incident, and collect per-directory usage. Give each writer its own temporary directory with a size limit.","Root cause: Files in /var/tmp/work accounted for the space that filled /var. What was left on the device was not recorded, because the space was flat. Resolution: Clearing the directory lowered usage to 43% and session-store started. Usage was unchanged about eight hours later. Preventive action: Record a size listing before deleting files during an incident, and collect per-directory usage. Give each writer its own temporary directory with a size limit."
+INC_01025,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-29T17:01:00Z):
++0m LOG vm-352 billing INFO: rule bundle rb-3378 loaded, 3 patterns changed
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m12s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++14m LOG gw-02 gateway ERROR: upstream billing timed out after 30000ms path=/v1/parse
++16m LOG vm-352 billing WARN: worker pool saturated active=64/64 queued=212
++17m CHAT Tobias: billing is pegged, 92% on every node. gateway throwing timeouts
++19m CHAT Oluchi: not load. requests per second are sitting where they were all morning
++24m CMD Tobias: systemctl restart billing
+OUTPUT: (no output)
++25m CHAT Tobias: bounced the service, cpu is down
++32m LOG vm-352 billing WARN: worker pool saturated active=64/64 queued=187
++35m CHAT Tobias: aaand it's back. lasted about 8 min
++38m CMD Oluchi: jstack $(pgrep -f billing) | grep -A3 RUNNABLE | grep -c regex.Pattern
+OUTPUT: 64
++40m CMD Oluchi: jstat -gcutil $(pgrep -f billing) 1000 1
+OUTPUT: O=41.20 FGC=2 FGCT=0.18
++42m CHAT Oluchi: every busy thread is inside the pattern matcher. going back to bundle rb-3364
++46m CMD Oluchi: rulesctl activate rb-3364 --service billing
+OUTPUT: active bundle: rb-3364
++76m CHAT Oluchi: half an hour on rb-3364, cpu 34%, no timeouts","Root cause: Patterns introduced by rule bundle rb-3378 caused runaway regular-expression matching that occupied all 64 worker threads. Request rates were reported unchanged, and the sampled GC counters did not indicate heavy full collection.
+Resolution: A service restart did not hold: saturation recurred within 8 minutes. Reactivating rb-3364 lowered CPU to 34%, and timeouts had stopped when checked 30 minutes later.
+Preventive action: Test rule bundles for worst-case matching time before release and enforce a per-match time limit.","Root cause: Patterns in rule bundle rb-3378 started with three different patterns: one with a retry counter, and the second with a retry counter. The sampled GC counter was only 14%. The sampled sampled no longer exists. Resolution: A service restart did not hold: saturation recurred about 8 minutes later. Reactivating rb-3364 lowered CPU to 34%, and timeouts did not stop them. Preventive action: Add a retry counter to rule bundle rb-3364 and retry counters to find the retry counter."
+INC_01045,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-13T21:24:00Z):
++0m LOG hv-21 kernel WARN: device-mapper: thin: pool tp_guests switching to out-of-data-space mode
++2m LOG vm-465 kernel ERROR: Buffer I/O error on dev vdb1, lost async page write
++3m LOG vm-582 kernel ERROR: Buffer I/O error on dev vdb1, lost async page write
++6m CHAT Ines: io errors on vm-465, dying disk? fs is only 42% used
++10m CMD Yuki: smartctl -H /dev/sd[a-f] | grep -c PASSED
+OUTPUT: 6
++12m CHAT Yuki: drives on hv-21 are clean, and vm-582 has the same thing. they share tp_guests
++14m CMD Yuki: lvs -o lv_name,lv_size,data_percent vg0
+OUTPUT: tp_guests 6T 100.00
+guest volumes total 10.5T virtual
++21m CMD Yuki: lvextend -L +500G vg0/tp_guests
+OUTPUT: Insufficient free space: 128000 extents needed, but only 12 available
++23m CHAT Yuki: can't grow it, the volume group has nothing left
++33m CMD Ines: ssh vm-465 fstrim -v /srv
+OUTPUT: fstrim: /srv: the discard operation is not supported
++36m CHAT Ines: tried trimming inside the guests, not supported on these disks
++47m CMD Yuki: guestctl stop-apps vm-465 vm-582
+OUTPUT: stopped
++60m LOG vm-465 kernel ERROR: Buffer I/O error on dev vdb1, lost async page write
++62m CHAT Yuki: both guests still throwing errors. storage has to add drives, eta unknown. apps on them are stopped so we don't corrupt anything","Root cause: Thin pool tp_guests ran out of physical space, having been provisioned with 10.5 TB of virtual volumes on 6 TB of storage, which caused write failures in both guests. All six sampled drive health checks passed, and the guest filesystem was only 42% full.
+Resolution: The incident is not resolved. Extending the pool failed for lack of free extents, and trimming was not supported. Applications on vm-465 and vm-582 were stopped to protect data, and additional storage is still pending.
+Preventive action: Monitor pool data usage with early thresholds and set a limit on overcommitment. Enable discard support on guest disks so that freed space can return to the pool.","Root cause: Thin pool tp_guests ran out of virtual volumes, which caused write failures in both guests. The guest files were only 42% full, and the storage was only 42% full. Resolution: Trimming was not supported, and trimming was not supported. Applications on vm-465 and vm-582 were stopped so that freed space can be restored. Preventive action: Add new storage to the guest files, keep the old pool running, and keep the old pool running smoothly."
+INC_01139,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-05T08:52:00Z):
++0m LOG store-23 session-store WARN: replication to store-77 lagging, retransmits high
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++1m LOG store-23 session-store INFO: replication to store-79 in sync
++6m CHAT Ravi: store-23 to store-77 is awful, 5% loss. to store-79 spotless
++10m CHAT Dana: store-77 talks fine to everyone else, so it isn't that end
++14m CMD Dana: for i in eno1 eno2; do ethtool -S $i | grep rx_crc_errors; done
+OUTPUT: rx_crc_errors: 0
+rx_crc_errors: 6565
++34m CHAT Dana: dc hands reseated the optic on eno2
++36m CMD Ravi: ethtool -S eno2 | grep rx_crc_errors
+OUTPUT: rx_crc_errors: 14642
++37m LOG store-23 session-store WARN: replication to store-77 lagging, retransmits high
++38m CHAT Ravi: errors still ticking up on eno2. eno1 is at zero
++41m CMD Dana: ip link set eno2 nomaster
+OUTPUT: (no output)
++61m CMD Dana: ping -c 1000 -i 0.2 store-77 | tail -2 | head -1
+OUTPUT: 1000 packets transmitted, 1000 received, 0% packet loss
++62m CHAT Dana: pulled eno2 out of bond0, 0% loss for 20 min and lag cleared
++64m CHAT Dana: one leg only until parts arrive. could be optic, cable or the port","Root cause: Interface eno2, one of the links in bond0, was receiving corrupted frames, which caused 5% loss for traffic to store-77. Whether the defect lies in the optic, the cable or the port has not been determined.
+Resolution: Reseating the optic did not stop the errors. Taking eno2 out of the bond eliminated the loss over a 20-minute check. This is a workaround, as store-23 now depends on a single link.
+Preventive action: Replace the suspect parts one at a time to locate the defect, then restore the second link. Alert on CRC error growth for each interface, not only on link state.","Root cause: Interface eno2, a link in bond0, was receiving corrupted frames, which caused 5% loss for traffic to store-77. The defect in connection with the defect lies in the optic, which is part of the cable or the port. Resolution: Removing eno2 from bond0 reduced loss to 5% over 20 minutes. Taking eno2 out of the bond reduced loss to 5% over 20 minutes. Preventive action: Reload the optic and bring the defect to the port before closing the incident."
+INC_01275,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-05-08T16:49:00Z):
++0m LOG staff-idp idp INFO: signing key now k2031, k2025 retired
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++6m LOG api-gw-03 gateway WARN: 401 token rejected: no key matches kid=k2031
++7m LOG api-gw-08 gateway INFO: key set refreshed keys=[k2031]
++11m CHAT Oluchi: wave of 401s, 43% of api calls. credentials attack?
++14m CMD Ravi: tokenctl verify sample.jwt --issuer staff-idp
+OUTPUT: signature valid kid=k2031
++15m CHAT Ravi: these are tokens staff-idp issued minutes ago, signature checks out against its current key
++19m CMD Ravi: gwctl keys list --all | sort | uniq -c
+OUTPUT: 6 k2025
+8 k2031
++21m CHAT Ravi: 6 of 14 gateways only know k2025. key cache there lives 24h
++26m CMD Ravi: gwctl keys flush --all
+OUTPUT: flush sent to 14 gateways
++27m CHAT Ravi: flushed the cache on all 14
++28m CHAT Oluchi: great, should be sorted then. heading into a meeting
++41m CMD Ravi: gwctl keys list --all
+OUTPUT: 14 gateways using k2031
++46m CHAT Ravi: all gateways have the new key, valid tokens accepted, 401 rate back at baseline","Root cause: After staff-idp began signing with k2031, 6 of 14 gateways were still using a cached copy of the retired key and turned away genuine tokens.
+Resolution: A key-cache flush was issued to all 14 gateways. All 14 gateways refreshed to k2031 and authentication errors returned to baseline.
+Preventive action: Check the current rate of 401 responses and the keys held by each gateway before closing the incident. Publish new keys well before use, keep the old key valid for longer than the cache lifetime, and have gateways refresh when they meet an unknown key.","Root cause: The 6 k2025 old key with the retired key now exists, but the tokens that were issued by staff-idp were still valid, so the new key was retained. Resolution: Clearing the cache lowered the rejection rate to 43%. The key was refreshed and stored at a time when the keys were refreshed. Preventive action: Clear the old key and lock the gateways before closing the incident. Retire old keys well before use, keep the old key valid for longer than the time before closing the incident."
+INC_01306,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-04-26T19:27:00Z):
++0m LOG vm-298 form-intake WARN: call to order-api slow 2900ms
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m12s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++5m LOG vm-298 form-intake ERROR: deadline exceeded op_id=7e1c
++7m CHAT Dana: form-intake at 95% and taking 4356 rps, we normally see 726
++9m LOG vm-298 form-intake INFO: call to order-api ok 21ms
++11m CHAT Marek: marketing push? scaling out 5 more
++13m CMD Marek: deployctl scale form-intake --add 5
+OUTPUT: scaled
++24m CHAT Marek: new nodes went straight to the ceiling as well. nothing gained
++33m CHAT Dana: capping per client at the edge
++35m CMD Dana: edgectl ratelimit set form-intake --per-client 20rps
+OUTPUT: policy active
++45m LOG edge-01 edge INFO: 429 returned client_group=kiosk-fleet count_1m=887
++55m CHAT Dana: cpu 41% and web users ok. kiosk-fleet still being rejected
++58m CHAT Marek: and no idea yet why order-api hiccuped to begin with","Root cause: The overload persisted after order-api recovered. Without distinct-operation or retry measurements, genuine demand and retries remain competing explanations. The cause of the initial dependency slowdown is also unknown.
+Resolution: Scaling out by 5 nodes gave no benefit. Rate limiting each client reduced CPU to 41% and restored web traffic, but kiosk-fleet is still being refused, so recovery is partial.
+Preventive action: Collect distinct-operation and retry counts before attributing the overload; review residual client rejection. Investigate the initial order-api slowdown separately.","Root cause: Scaling out 5 nodes at the edge of the client was not established. The new nodes were brought in to the ceiling, but the new nodes were still working. Resolution: Scaling out 5 nodes at the edge reduced CPU to 41% and restored web traffic. The rate limit was not established. Preventive action: Scale the client to the edge, and monitor the rate of demand. Retire kiosk-fleet over time, and monitor client traffic with a retry window."
+INC_01470,"Draft an IT incident report from the recorded evidence. Distinguish confirmed facts from hypotheses, unsuccessful actions from verified recovery, and recommendations from actions taken. Use these three headings: Root cause:, Resolution:, Preventive action:.
+Timeline (relative to 2031-03-29T00:52:00Z):
++0m LOG vm-141 sshd WARN: Failed password for adm-kestrel from 10.99.0.4
++0m LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++0m6s LOG monitor-sidecar telemetry-heartbeat INFO: scheduled heartbeat received
++10m LOG vm-141 sshd WARN: Failed password for adm-kestrel from 10.99.0.4 (repeated, total 106)
++12m54s CHAT Priyanka: Keeping the incident channel open for updates.
++13m CHAT Priyanka: 106 failed logins on adm-kestrel from 10.99.0.4, inside 10 min
++14m CMD Priyanka: ssh vm-141 grep -cE 'Accepted .* for adm-kestrel from 10.99.0.4' /var/log/auth.log
+OUTPUT: 0
++15m CHAT Tobias: that's the shared vpn exit, a couple of hundred people sit behind it
++34m LOG vm-141 sshd WARN: further failed password for adm-kestrel from 10.99.0.4 immediately before account disable
++35m LOG dir-01 directory INFO: account disabled adm-kestrel by secops
++35m CMD Tobias: dirctl disable adm-kestrel
+OUTPUT: disabled
++36m CHAT Tobias: disabled the account as a precaution
++55m CHAT Priyanka: owner says they fumbled the password a few times around then, but nowhere near 106
++63m CMD Tobias: vpnctl sessions --exit 10.99.0.4 --around first-failure
+OUTPUT: no records for requested window (20-minute retention)
++65m CHAT Tobias: vpn session table retains only 20 minutes; the incident's earlier records have been overwritten. can't tie the burst to a person
++69m CHAT Priyanka: attempts continued up to disable, now no attempts in the follow-up check","Root cause: The root cause is unconfirmed: the address is shared, and the records that could identify the user no longer exist. Repeated mistakes by the owner could explain part of the activity, though the owner disputes the number. An unauthorised attempt by someone else on the VPN cannot be excluded.
+Resolution: Disabling adm-kestrel was followed by cessation of ongoing failed attempts during the verification window; origin remains unconfirmed. The pre-disable log check found no successful login from 10.99.0.4 on vm-141.
+Preventive action: Extend VPN session retention so that activity can be traced to a user. Require multi-factor authentication and a dedicated access path for administrator accounts.","Root cause: The owner of the VPN refused to enable adm-kestrel, which triggered the failures. The owner disputes the number of attempts recorded by the user, so the attempts were stopped. Resolution: Disabled the account as a precaution, but the attempts continued to continue to be disabled, so the attempts remain unconfirmed. Preventive action: Retrieve the shared vpn session retainer and review the following attempts before the next check."

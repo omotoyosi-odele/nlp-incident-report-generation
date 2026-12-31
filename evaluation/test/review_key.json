@@ -1,0 +1,182 @@
+[
+  {
+    "incident_id": "INC_00002",
+    "A": "concise_qwen",
+    "B": "fine_tuned_flan",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_01495",
+    "A": "fine_tuned_flan",
+    "B": "zero_shot_flan",
+    "C": "concise_qwen"
+  },
+  {
+    "incident_id": "INC_01390",
+    "A": "zero_shot_flan",
+    "B": "concise_qwen",
+    "C": "fine_tuned_flan"
+  },
+  {
+    "incident_id": "INC_01170",
+    "A": "fine_tuned_flan",
+    "B": "zero_shot_flan",
+    "C": "concise_qwen"
+  },
+  {
+    "incident_id": "INC_00093",
+    "A": "zero_shot_flan",
+    "B": "concise_qwen",
+    "C": "fine_tuned_flan"
+  },
+  {
+    "incident_id": "INC_00666",
+    "A": "fine_tuned_flan",
+    "B": "zero_shot_flan",
+    "C": "concise_qwen"
+  },
+  {
+    "incident_id": "INC_00678",
+    "A": "zero_shot_flan",
+    "B": "fine_tuned_flan",
+    "C": "concise_qwen"
+  },
+  {
+    "incident_id": "INC_01077",
+    "A": "zero_shot_flan",
+    "B": "fine_tuned_flan",
+    "C": "concise_qwen"
+  },
+  {
+    "incident_id": "INC_00882",
+    "A": "zero_shot_flan",
+    "B": "fine_tuned_flan",
+    "C": "concise_qwen"
+  },
+  {
+    "incident_id": "INC_00214",
+    "A": "concise_qwen",
+    "B": "zero_shot_flan",
+    "C": "fine_tuned_flan"
+  },
+  {
+    "incident_id": "INC_01221",
+    "A": "fine_tuned_flan",
+    "B": "concise_qwen",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_00998",
+    "A": "concise_qwen",
+    "B": "fine_tuned_flan",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_00706",
+    "A": "fine_tuned_flan",
+    "B": "concise_qwen",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_01122",
+    "A": "concise_qwen",
+    "B": "fine_tuned_flan",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_00324",
+    "A": "concise_qwen",
+    "B": "fine_tuned_flan",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_01007",
+    "A": "zero_shot_flan",
+    "B": "fine_tuned_flan",
+    "C": "concise_qwen"
+  },
+  {
+    "incident_id": "INC_00554",
+    "A": "fine_tuned_flan",
+    "B": "zero_shot_flan",
+    "C": "concise_qwen"
+  },
+  {
+    "incident_id": "INC_00360",
+    "A": "concise_qwen",
+    "B": "zero_shot_flan",
+    "C": "fine_tuned_flan"
+  },
+  {
+    "incident_id": "INC_00391",
+    "A": "fine_tuned_flan",
+    "B": "concise_qwen",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_00309",
+    "A": "fine_tuned_flan",
+    "B": "concise_qwen",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_01193",
+    "A": "concise_qwen",
+    "B": "fine_tuned_flan",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_00989",
+    "A": "concise_qwen",
+    "B": "zero_shot_flan",
+    "C": "fine_tuned_flan"
+  },
+  {
+    "incident_id": "INC_00369",
+    "A": "fine_tuned_flan",
+    "B": "zero_shot_flan",
+    "C": "concise_qwen"
+  },
+  {
+    "incident_id": "INC_01076",
+    "A": "fine_tuned_flan",
+    "B": "zero_shot_flan",
+    "C": "concise_qwen"
+  },
+  {
+    "incident_id": "INC_01062",
+    "A": "concise_qwen",
+    "B": "fine_tuned_flan",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_00064",
+    "A": "zero_shot_flan",
+    "B": "fine_tuned_flan",
+    "C": "concise_qwen"
+  },
+  {
+    "incident_id": "INC_00062",
+    "A": "zero_shot_flan",
+    "B": "concise_qwen",
+    "C": "fine_tuned_flan"
+  },
+  {
+    "incident_id": "INC_00327",
+    "A": "fine_tuned_flan",
+    "B": "concise_qwen",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_00920",
+    "A": "concise_qwen",
+    "B": "fine_tuned_flan",
+    "C": "zero_shot_flan"
+  },
+  {
+    "incident_id": "INC_00027",
+    "A": "concise_qwen",
+    "B": "fine_tuned_flan",
+    "C": "zero_shot_flan"
+  }
+]

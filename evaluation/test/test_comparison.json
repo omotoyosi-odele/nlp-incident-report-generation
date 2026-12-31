@@ -1,0 +1,269 @@
+{
+  "rows": 30,
+  "arms": {
+    "zero_shot_flan": {
+      "overall": {
+        "rows": 30,
+        "rouge1": 0.07502493252225938,
+        "rouge2": 0.01750226824326479,
+        "rougeL": 0.06024492258715352,
+        "root_cause_rougeL": 0.0,
+        "resolution_rougeL": 0.0,
+        "preventive_action_rougeL": 0.0,
+        "complete_sections": 0.0,
+        "nonempty": 0.8666666666666667,
+        "generation_cap_hit": 0.26666666666666666
+      },
+      "by_family": {
+        "AUTH-01": {
+          "rows": 6,
+          "rouge1": 0.1063704725943815,
+          "rouge2": 0.03257232798354144,
+          "rougeL": 0.0873088890166689,
+          "root_cause_rougeL": 0.0,
+          "resolution_rougeL": 0.0,
+          "preventive_action_rougeL": 0.0,
+          "complete_sections": 0.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.3333333333333333
+        },
+        "CPU-03": {
+          "rows": 6,
+          "rouge1": 0.09949637172458148,
+          "rouge2": 0.031149938613124692,
+          "rougeL": 0.09264801393282746,
+          "root_cause_rougeL": 0.0,
+          "resolution_rougeL": 0.0,
+          "preventive_action_rougeL": 0.0,
+          "complete_sections": 0.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        },
+        "DB-01": {
+          "rows": 6,
+          "rouge1": 0.011394716394716396,
+          "rouge2": 0.0,
+          "rougeL": 0.011394716394716396,
+          "root_cause_rougeL": 0.0,
+          "resolution_rougeL": 0.0,
+          "preventive_action_rougeL": 0.0,
+          "complete_sections": 0.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.16666666666666666
+        },
+        "DISK-01": {
+          "rows": 6,
+          "rouge1": 0.061885771257655604,
+          "rouge2": 0.005722566067393654,
+          "rougeL": 0.05625979205241419,
+          "root_cause_rougeL": 0.0,
+          "resolution_rougeL": 0.0,
+          "preventive_action_rougeL": 0.0,
+          "complete_sections": 0.0,
+          "nonempty": 0.3333333333333333,
+          "generation_cap_hit": 0.6666666666666666
+        },
+        "NET-05": {
+          "rows": 6,
+          "rouge1": 0.09597733063996194,
+          "rouge2": 0.018066508552264184,
+          "rougeL": 0.05361320153914065,
+          "root_cause_rougeL": 0.0,
+          "resolution_rougeL": 0.0,
+          "preventive_action_rougeL": 0.0,
+          "complete_sections": 0.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.16666666666666666
+        }
+      },
+      "family_macro": {
+        "families": 5,
+        "rouge1": 0.07502493252225938,
+        "rouge2": 0.01750226824326479,
+        "rougeL": 0.06024492258715351,
+        "root_cause_rougeL": 0.0,
+        "resolution_rougeL": 0.0,
+        "preventive_action_rougeL": 0.0,
+        "complete_sections": 0.0,
+        "nonempty": 0.8666666666666666,
+        "generation_cap_hit": 0.26666666666666666
+      }
+    },
+    "fine_tuned_flan": {
+      "overall": {
+        "rows": 30,
+        "rouge1": 0.33093806776466755,
+        "rouge2": 0.07100791872073538,
+        "rougeL": 0.21390715666716045,
+        "root_cause_rougeL": 0.15807484842257566,
+        "resolution_rougeL": 0.18490356226161112,
+        "preventive_action_rougeL": 0.1241700967556089,
+        "complete_sections": 0.9,
+        "nonempty": 1.0,
+        "generation_cap_hit": 0.0
+      },
+      "by_family": {
+        "AUTH-01": {
+          "rows": 6,
+          "rouge1": 0.2912598518468246,
+          "rouge2": 0.05686451514643187,
+          "rougeL": 0.17450039028113418,
+          "root_cause_rougeL": 0.08045713472508272,
+          "resolution_rougeL": 0.17722251612786863,
+          "preventive_action_rougeL": 0.09298228378688149,
+          "complete_sections": 1.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        },
+        "CPU-03": {
+          "rows": 6,
+          "rouge1": 0.3625589536746887,
+          "rouge2": 0.08996019474172934,
+          "rougeL": 0.2530859792827082,
+          "root_cause_rougeL": 0.21670361718156764,
+          "resolution_rougeL": 0.21732187604949751,
+          "preventive_action_rougeL": 0.14123088174714893,
+          "complete_sections": 1.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        },
+        "DB-01": {
+          "rows": 6,
+          "rouge1": 0.36087503061871457,
+          "rouge2": 0.06376986039401643,
+          "rougeL": 0.2279690801390506,
+          "root_cause_rougeL": 0.16013706247556858,
+          "resolution_rougeL": 0.1823516327699094,
+          "preventive_action_rougeL": 0.14637091842974195,
+          "complete_sections": 0.5,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        },
+        "DISK-01": {
+          "rows": 6,
+          "rouge1": 0.3793153894176571,
+          "rouge2": 0.08521008359607453,
+          "rougeL": 0.23976496108999446,
+          "root_cause_rougeL": 0.1815655185690023,
+          "resolution_rougeL": 0.24553102107594374,
+          "preventive_action_rougeL": 0.1416754041013047,
+          "complete_sections": 1.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        },
+        "NET-05": {
+          "rows": 6,
+          "rouge1": 0.2606811132654527,
+          "rouge2": 0.05923493972542473,
+          "rougeL": 0.17421537254291494,
+          "root_cause_rougeL": 0.15151090916165694,
+          "resolution_rougeL": 0.10209076528483622,
+          "preventive_action_rougeL": 0.09859099571296748,
+          "complete_sections": 1.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        }
+      },
+      "family_macro": {
+        "families": 5,
+        "rouge1": 0.3309380677646675,
+        "rouge2": 0.07100791872073538,
+        "rougeL": 0.21390715666716048,
+        "root_cause_rougeL": 0.15807484842257563,
+        "resolution_rougeL": 0.18490356226161112,
+        "preventive_action_rougeL": 0.1241700967556089,
+        "complete_sections": 0.9,
+        "nonempty": 1.0,
+        "generation_cap_hit": 0.0
+      }
+    },
+    "concise_qwen": {
+      "overall": {
+        "rows": 30,
+        "rouge1": 0.40623260989205223,
+        "rouge2": 0.09462436681742159,
+        "rougeL": 0.25566953524151503,
+        "root_cause_rougeL": 0.18787216313844,
+        "resolution_rougeL": 0.29233549398148184,
+        "preventive_action_rougeL": 0.1479897474000363,
+        "complete_sections": 1.0,
+        "nonempty": 1.0,
+        "generation_cap_hit": 0.0
+      },
+      "by_family": {
+        "AUTH-01": {
+          "rows": 6,
+          "rouge1": 0.3958348103509394,
+          "rouge2": 0.1193630947047394,
+          "rougeL": 0.24260883509731435,
+          "root_cause_rougeL": 0.09091772425105758,
+          "resolution_rougeL": 0.3405565617409024,
+          "preventive_action_rougeL": 0.1464905769736997,
+          "complete_sections": 1.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        },
+        "CPU-03": {
+          "rows": 6,
+          "rouge1": 0.46226081901406046,
+          "rouge2": 0.09713786479426474,
+          "rougeL": 0.2844420050713676,
+          "root_cause_rougeL": 0.2518063739206789,
+          "resolution_rougeL": 0.2741820900010673,
+          "preventive_action_rougeL": 0.18386201026459678,
+          "complete_sections": 1.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        },
+        "DB-01": {
+          "rows": 6,
+          "rouge1": 0.4158044449543518,
+          "rouge2": 0.11326922001051319,
+          "rougeL": 0.28664991787094324,
+          "root_cause_rougeL": 0.23796705722019998,
+          "resolution_rougeL": 0.332153874072772,
+          "preventive_action_rougeL": 0.13988022373572245,
+          "complete_sections": 1.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        },
+        "DISK-01": {
+          "rows": 6,
+          "rouge1": 0.4114113993522968,
+          "rouge2": 0.06305315656148945,
+          "rougeL": 0.24444109909746684,
+          "root_cause_rougeL": 0.18185198755232676,
+          "resolution_rougeL": 0.2628901394192477,
+          "preventive_action_rougeL": 0.15347183185868127,
+          "complete_sections": 1.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        },
+        "NET-05": {
+          "rows": 6,
+          "rouge1": 0.3458515757886127,
+          "rouge2": 0.08029849801610116,
+          "rougeL": 0.2202058190704832,
+          "root_cause_rougeL": 0.17681767274793672,
+          "resolution_rougeL": 0.2518948046734198,
+          "preventive_action_rougeL": 0.11624409416748127,
+          "complete_sections": 1.0,
+          "nonempty": 1.0,
+          "generation_cap_hit": 0.0
+        }
+      },
+      "family_macro": {
+        "families": 5,
+        "rouge1": 0.40623260989205223,
+        "rouge2": 0.09462436681742159,
+        "rougeL": 0.25566953524151503,
+        "root_cause_rougeL": 0.18787216313844,
+        "resolution_rougeL": 0.29233549398148184,
+        "preventive_action_rougeL": 0.1479897474000363,
+        "complete_sections": 1.0,
+        "nonempty": 1.0,
+        "generation_cap_hit": 0.0
+      }
+    }
+  }
+}

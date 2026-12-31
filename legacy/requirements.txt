@@ -1,0 +1,12 @@
+torch>=2.0
+transformers>=4.46,<5
+sentencepiece
+pandas
+numpy
+datasets
+evaluate
+rouge_score
+absl-py
+accelerate
+streamlit
+spacy
