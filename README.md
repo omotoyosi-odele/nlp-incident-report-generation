@@ -127,3 +127,7 @@ This is optional; the original results are preserved in the repository. Use a ne
 ## Limitations
 
 The corpus is synthetic and template-derived, with only five test scenario families. Some source/reference consistency issues remain. The comparison is between practical systems with different sizes, pretraining and prompts, not an isolated architecture ablation. Qwen can misattribute recovery, invent quantities or overstate certainty; no automatic report approval is supported. Real incident data, independent expert ratings and prospective validation would be needed before deployment.
+
+## Attribution
+
+The original implementation, preserved in `legacy/`, was developed collaboratively with Shrunga Kundranda Ganapathi. This repository focuses on my subsequent audit, redesign and evaluation.
